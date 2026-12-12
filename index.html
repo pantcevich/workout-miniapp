@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Тренировка сегодня</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    .container {
+      max-width: 520px;
+      margin: 0 auto;
+      padding-bottom: 32px;
+    }
+
+    .hero-btn {
+      width: 100%;
+      padding: 15px 18px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--accent);
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .hero-btn:active {
+      background: var(--accent-hover);
+      transform: scale(0.99);
+    }
+
+    .hero-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .status-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      display: none;
+    }
+
+    .status-box.show {
+      display: block;
+    }
+
+    .status-box.ok {
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+
+    .status-box.err {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .workout-meta {
+      margin-top: 14px;
+      padding: 12px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .workout-title {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .workout-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .badge {
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .ex-card {
+      margin-top: 12px;
+      padding: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+
+    .ex-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .ex-name {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .plan-pill {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #e2e8f0;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .plan-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    .inputs-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      text-align: center;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 10px 6px;
+      font-size: 16px;
+      font-weight: 600;
+      text-align: center;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .field input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .card-actions {
+      margin-top: 10px;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .mini-btn {
+      padding: 6px 10px;
+      font-size: 12px;
+      background: var(--card-2);
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .save-btn {
+      margin-top: 16px;
+      width: 100%;
+      padding: 15px 18px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--success);
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+    }
+
+    .save-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <button id="btnToday" class="hero-btn" onclick="loadTodayWorkout()">
+      Тренировка сегодня
+    </button>
+
+    <div id="statusBox" class="status-box"></div>
+    <div id="workoutArea"></div>
+  </div>
+
+  <script>
+    // ПОДСТАВЬТЕ ВАШ URL И СЕКРЕТНЫЙ ТОКЕН ИЗ WORKOUTAPI.GS
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwSsrMRVCSaBqPmMZKf-1sYnRSbuSoOvC4t4tc_pQpH5BCeebT2xoUyiW-8KWmKdAzX/exec';
+    const API_TOKEN = 'hb19807098blr';
+
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    let currentWorkout = null;
+
+    function setStatus(text, type = '') {
+      const box = document.getElementById('statusBox');
+      box.textContent = text;
+      box.className = 'status-box show' + (type ? ' ' + type : '');
+    }
+
+    async function loadTodayWorkout() {
+      const btn = document.getElementById('btnToday');
+      btn.disabled = true;
+      setStatus('Загружаю следующую тренировку по очереди...');
+
+      try {
+        const url = `${API_URL}?action=nextWorkout&token=${encodeURIComponent(API_TOKEN)}`;
+        const resp = await fetch(url);
+        const data = await resp.json();
+
+        if (!data.ok) {
+          throw new Error(data.error || 'Ошибка получения тренировки');
+        }
+
+        if (!data.workout) {
+          currentWorkout = null;
+          document.getElementById('workoutArea').innerHTML = '';
+          setStatus(data.message || 'Все тренировки выполнены', 'ok');
+          return;
+        }
+
+        currentWorkout = data.workout;
+        renderWorkout(currentWorkout);
+        setStatus(`Загружена: ${currentWorkout.split} (план: ${currentWorkout.planDate})`, 'ok');
+      } catch (err) {
+        setStatus('Ошибка: ' + err.message, 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderWorkout(workout) {
+      const area = document.getElementById('workoutArea');
+      const cardsHtml = workout.exercises.map((ex, idx) => {
+        const targetWeight = (ex.corrWeight !== '' && ex.corrWeight !== null && ex.corrWeight !== undefined)
+          ? ex.corrWeight
+          : ex.planWeight;
+        const targetReps = (ex.corrReps !== '' && ex.corrReps !== null && ex.corrReps !== undefined)
+          ? ex.corrReps
+          : ex.planReps;
+
+        return `
+          <div class="ex-card">
+            <div class="ex-header">
+              <div class="ex-name">${idx + 1}. ${escapeHtml(ex.exercise)}</div>
+              <div class="plan-pill">
+                ${escapeHtml(String(targetWeight ?? '—'))} кг × ${escapeHtml(String(targetReps ?? '—'))}
+                <div class="plan-sub">план: ${escapeHtml(String(ex.planWeight ?? '—'))} кг / ${escapeHtml(String(ex.planReps ?? '—'))} повт.</div>
+              </div>
+            </div>
+
+            <div class="inputs-grid">
+              <div class="field">
+                <label>Подход 1</label>
+                <input type="number" inputmode="numeric" id="s1_${idx}" value="${ex.factSet1 ?? ''}" placeholder="${targetReps ?? ''}" />
+              </div>
+              <div class="field">
+                <label>Подход 2</label>
+                <input type="number" inputmode="numeric" id="s2_${idx}" value="${ex.factSet2 ?? ''}" placeholder="${targetReps ?? ''}" />
+              </div>
+              <div class="field">
+                <label>Подход 3</label>
+                <input type="number" inputmode="numeric" id="s3_${idx}" value="${ex.factSet3 ?? ''}" placeholder="${targetReps ?? ''}" />
+              </div>
+              <div class="field">
+                <label>RIR</label>
+                <input type="number" step="0.5" inputmode="decimal" id="rir_${idx}" value="${ex.rir ?? ''}" placeholder="2" />
+              </div>
+            </div>
+
+            <div class="card-actions">
+              <button type="button" class="mini-btn" onclick="fillPlanned(${idx}, '${escapeJs(String(targetReps ?? ''))}')">
+                Подставить план (${escapeHtml(String(targetReps ?? ''))})
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      area.innerHTML = `
+        <div class="workout-meta">
+          <div>
+            <div class="workout-title">${escapeHtml(workout.split)}</div>
+            <div class="workout-sub">План: ${escapeHtml(workout.planDate)} • Факт дата: ${escapeHtml(workout.todayDate)}</div>
+          </div>
+          <div class="badge">${workout.exercises.length} упр.</div>
+        </div>
+        ${cardsHtml}
+        <button id="btnSave" class="save-btn" onclick="saveWorkout()">
+          Сохранить тренировку (${escapeHtml(workout.todayDate)})
+        </button>
+      `;
+    }
+
+    function fillPlanned(idx, repsVal) {
+      if (!repsVal || repsVal === '—') return;
+      ['s1_', 's2_', 's3_'].forEach(prefix => {
+        const el = document.getElementById(prefix + idx);
+        if (el) el.value = repsVal;
+      });
+      const rirEl = document.getElementById('rir_' + idx);
+      if (rirEl && rirEl.value === '') rirEl.value = '2';
+    }
+
+    async function saveWorkout() {
+      if (!currentWorkout) return;
+      const btnSave = document.getElementById('btnSave');
+      btnSave.disabled = true;
+      setStatus('Сохраняю фактические данные в таблицу...');
+
+      try {
+        const updates = currentWorkout.exercises.map((ex, idx) => ({
+          rowIndex: ex.rowIndex,
+          factSet1: document.getElementById('s1_' + idx).value,
+          factSet2: document.getElementById('s2_' + idx).value,
+          factSet3: document.getElementById('s3_' + idx).value,
+          rir: document.getElementById('rir_' + idx).value
+        }));
+
+        const resp = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'saveWorkout',
+            token: API_TOKEN,
+            factDate: currentWorkout.todayDate,
+            updates: updates
+          })
+        });
+
+        const data = await resp.json();
+        if (!data.ok) {
+          throw new Error(data.error || 'Ошибка сохранения');
+        }
+
+        setStatus(`Сохранено строк: ${data.savedCount}. Факт дата: ${data.factDate}. Нажмите «Тренировка сегодня» для следующей.`, 'ok');
+        currentWorkout = null;
+        document.getElementById('workoutArea').innerHTML = '';
+      } catch (err) {
+        setStatus('Ошибка сохранения: ' + err.message, 'err');
+        btnSave.disabled = false;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeJs(str) {
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+  </script>
+</body>
+</html>
