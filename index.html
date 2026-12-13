@@ -616,17 +616,62 @@
     .chart-card-head {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
+      align-items: center;
       gap: 8px;
       margin-bottom: 4px;
+    }
+
+    .chart-card-title-wrap {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px;
+      flex: 1;
+      min-width: 0;
     }
 
     .chart-card-title {
       font-size: 15px;
       font-weight: 700;
       margin: 0;
-      flex: 1;
-      min-width: 0;
+    }
+
+    .fs-split-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.16);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      border-radius: 999px;
+      padding: 2px 8px;
+      white-space: nowrap;
+    }
+
+    .fs-collapse-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: #e2e8f0;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex: 0 0 auto;
+    }
+
+    .fs-collapse-btn:hover {
+      background: #334155;
+      color: #fff;
+    }
+
+    .fs-collapse-btn:active {
+      transform: scale(0.96);
     }
 
     .legend-row {
@@ -734,7 +779,7 @@
       color: var(--text);
     }
 
-    /* Полноэкранный режим с ограничением пропорций (не больше 9:16 в портрете и 16:9 в альбоме) */
+    /* Полноэкранный режим без верхней полосы, с ограничением пропорций 9:16 / 16:9 */
     .fullscreen-overlay {
       position: fixed;
       inset: 0;
@@ -754,45 +799,6 @@
       display: flex;
     }
 
-    .fs-topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 12px;
-      background: var(--card);
-      border-bottom: 1px solid var(--border);
-      flex: 0 0 auto;
-    }
-
-    .fs-topbar-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .fs-close-btn {
-      padding: 6px 11px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: var(--card-2);
-      color: var(--text);
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      flex: 0 0 auto;
-    }
-
-    .fs-close-btn:active {
-      background: #334155;
-    }
-
     .fs-body {
       flex: 1 1 auto;
       min-height: 0;
@@ -803,7 +809,6 @@
       overflow: hidden;
     }
 
-    /* Контейнер с жёстким ограничением пропорций: не длиннее 9:16 и не шире 16:9 */
     .fs-inner {
       width: 100%;
       height: 100%;
@@ -814,7 +819,6 @@
       align-items: center;
     }
 
-    /* Портретная ориентация: не выше чем 16/9 от ширины, не шире чем 9/16 от высоты */
     @media (orientation: portrait) {
       .fs-inner {
         max-width: min(100%, calc(var(--fs-avail-h) * 9 / 16));
@@ -822,7 +826,6 @@
       }
     }
 
-    /* Альбомная ориентация (и широкий экран): не шире чем 16/9 от высоты, не выше чем 9/16 от ширины */
     @media (orientation: landscape) {
       .fs-inner {
         max-width: min(100%, calc(var(--fs-avail-h) * 16 / 9));
@@ -844,7 +847,7 @@
     }
 
     .fullscreen-overlay.fs-mode-workout .ex-name {
-      font-size: 19px;
+      font-size: 18px;
       line-height: 1.25;
     }
 
@@ -875,7 +878,7 @@
 
     .fullscreen-overlay.fs-mode-workout .card-actions {
       margin-top: 14px;
-      justify-content: space-between;
+      justify-content: flex-start;
       align-items: center;
       gap: 8px;
     }
@@ -886,7 +889,6 @@
       font-weight: 600;
     }
 
-    /* Полноэкранный график заполняет рамку .fs-inner с заданным соотношением сторон */
     .fullscreen-overlay.fs-mode-analytics .chart-card {
       width: 100%;
       height: 100%;
@@ -953,10 +955,6 @@
     }
 
     @media (max-height: 520px) {
-      .fs-topbar {
-        padding: 6px 10px;
-      }
-
       .fs-body {
         padding: 6px 8px;
       }
@@ -1106,15 +1104,8 @@
     </div>
   </div>
 
-  <!-- Полноэкранный оверлей для выбранного упражнения -->
-  <div id="fullscreenOverlay" class="fullscreen-overlay" role="dialog" aria-modal="true" aria-labelledby="fsTopbarTitle">
-    <div class="fs-topbar">
-      <div id="fsTopbarTitle" class="fs-topbar-title">Полноэкранный режим</div>
-      <button type="button" class="fs-close-btn" onclick="closeFullscreenExercise()">
-        <span>✕</span>
-        <span>Свернуть</span>
-      </button>
-    </div>
+  <!-- Полноэкранный оверлей без верхней полосы -->
+  <div id="fullscreenOverlay" class="fullscreen-overlay" role="dialog" aria-modal="true">
     <div id="fsBody" class="fs-body">
       <div id="fsContent" class="fs-inner"></div>
     </div>
@@ -1134,7 +1125,6 @@
     const API_URL = 'https://script.google.com/macros/s/AKfycbxHKK3r1AJujzcDUTDWGQ5uGIzZbHip_6HHJsg8iQLjyO4v-qOgBAnoZYg8vRvlSPAr/exec';
     const API_TOKEN = 'hb19807098blr';
 
-    /* Регистрация Service Worker для работы в режиме PWA (standalone) */
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -1193,7 +1183,6 @@
 
     let fullscreenState = null;
 
-    /* Вычисление точных доступных размеров рабочей области полноэкранного оверлея для соблюдения 9:16 / 16:9 */
     function updateFullscreenBounds() {
       const fsBody = document.getElementById('fsBody');
       if (!fsBody) return;
@@ -1248,10 +1237,10 @@
       syncWorkoutInputs('', 'fs_', idx);
 
       const overlay = document.getElementById('fullscreenOverlay');
-      const titleEl = document.getElementById('fsTopbarTitle');
       const bodyEl = document.getElementById('fsContent');
-      if (!overlay || !titleEl || !bodyEl) return;
+      if (!overlay || !bodyEl) return;
 
+      const splitLabel = normalizeSplitName(currentWorkout.split);
       const planW = toFiniteOrNull(ex.planWeight);
       const planReps = toFiniteOrNull(ex.planReps);
       const corrW = toFiniteOrNull(ex.corrWeight);
@@ -1277,7 +1266,6 @@
       const mainRir = document.getElementById(`rir_${idx}`);
 
       fullscreenState = { mode: 'workout', idx };
-      titleEl.textContent = `${currentWorkout.split} · Упражнение ${idx + 1}`;
       overlay.className = 'fullscreen-overlay fs-mode-workout open';
       document.body.classList.add('modal-open');
       updateFullscreenBounds();
@@ -1285,10 +1273,22 @@
       bodyEl.innerHTML = `
         <div class="ex-card">
           <div class="ex-header">
-            <div class="ex-name">${idx + 1}. ${escapeHtml(ex.exercise)}</div>
-            <div class="plan-pill">
-              ${escapeHtml(taskText)}
-              <div class="plan-sub">план. уровень: ${escapeHtml(eqText)}</div>
+            <div class="ex-name">
+              ${idx + 1}. ${escapeHtml(ex.exercise)}
+              <span class="fs-split-tag">${escapeHtml(splitLabel)}</span>
+            </div>
+            <div class="ex-header-right">
+              <div class="plan-pill">
+                ${escapeHtml(taskText)}
+                <div class="plan-sub">план. уровень: ${escapeHtml(eqText)}</div>
+              </div>
+              <button
+                type="button"
+                class="fs-collapse-btn"
+                title="Свернуть"
+                aria-label="Свернуть"
+                onclick="closeFullscreenExercise()"
+              >✕</button>
             </div>
           </div>
 
@@ -1315,9 +1315,6 @@
             <button type="button" class="mini-btn" onclick="fillPlannedBoth(${idx}, '${escapeJs(String(targetReps ?? ''))}')">
               Подставить план (${escapeHtml(String(targetReps ?? ''))})
             </button>
-            <button type="button" class="mini-btn" onclick="closeFullscreenExercise()">
-              Готово
-            </button>
           </div>
         </div>
       `;
@@ -1328,14 +1325,12 @@
       if (!sourceInst) return;
 
       const overlay = document.getElementById('fullscreenOverlay');
-      const titleEl = document.getElementById('fsTopbarTitle');
       const bodyEl = document.getElementById('fsContent');
-      if (!overlay || !titleEl || !bodyEl) return;
+      if (!overlay || !bodyEl) return;
 
       const splitSelect = document.getElementById('splitSelect');
-      const splitLabel = splitSelect ? splitSelect.value : 'Аналитика';
+      const splitLabel = normalizeSplitName(splitSelect ? splitSelect.value : 'Аналитика');
 
-      titleEl.textContent = `${splitLabel} · График`;
       overlay.className = 'fullscreen-overlay fs-mode-analytics open';
       document.body.classList.add('modal-open');
       updateFullscreenBounds();
@@ -1343,7 +1338,17 @@
       bodyEl.innerHTML = `
         <div class="chart-card">
           <div class="chart-card-head">
-            <h3 class="chart-card-title">${idx + 1}. ${escapeHtml(sourceInst.exercise)}</h3>
+            <div class="chart-card-title-wrap">
+              <h3 class="chart-card-title">${idx + 1}. ${escapeHtml(sourceInst.exercise)}</h3>
+              <span class="fs-split-tag">${escapeHtml(splitLabel)}</span>
+            </div>
+            <button
+              type="button"
+              class="fs-collapse-btn"
+              title="Свернуть"
+              aria-label="Свернуть"
+              onclick="closeFullscreenExercise()"
+            >✕</button>
           </div>
 
           <div class="legend-row">
@@ -1925,7 +1930,6 @@
         return padTop + ((maxV - val) / (maxV - minV)) * plotH;
       }
 
-      /* Подписи дат по оси X с защитой от наложения соседних меток */
       const maxXLabels = Math.max(4, Math.floor(plotW / 50));
       const labelStep = Math.max(1, Math.ceil(count / maxXLabels));
       ctx.fillStyle = '#94a3b8';
