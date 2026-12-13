@@ -1477,6 +1477,53 @@
       background: #334155;
     }
 
+        .hold-action-btn {
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+    }
+
+    .hold-action-btn .hold-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      background: rgba(255, 255, 255, 0.24);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .hold-action-btn .hold-label {
+      position: relative;
+      z-index: 1;
+    }
+
+    .clear-workout-btn {
+      margin-top: 10px;
+      width: 100%;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.42);
+      border-radius: 14px;
+      cursor: pointer;
+    }
+
+    .clear-workout-btn:active {
+      background: rgba(239, 68, 68, 0.2);
+    }
+
+    .clear-workout-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
     .confirm-btn-save {
       padding: 9px 16px;
       border-radius: 10px;
@@ -1601,7 +1648,7 @@
   <header id="stickyTopShell" class="sticky-top-shell">
     <div class="sticky-top-inner">
       <div class="top-tabs" role="tablist" aria-label="Разделы приложения">
-        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v36</span>
+        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v37</span>
         <button
           id="tabAnalytics"
           type="button"
@@ -1715,7 +1762,15 @@
       </p>
       <div class="confirm-modal-footer">
         <button type="button" class="confirm-btn-back" onclick="cancelDraftRefresh()">Оставить черновик</button>
-        <button type="button" class="confirm-btn-save" style="background:#ef4444;border-color:rgba(239,68,68,0.65)" onclick="confirmDraftRefresh()">Обновить</button>
+        <button
+          type="button"
+          id="btnConfirmDraftRefresh"
+          class="confirm-btn-save hold-action-btn"
+          style="background:#ef4444;border-color:rgba(239,68,68,0.65)"
+          data-hold-ms="2200"
+          data-default-label="Обновить (удерживать 2 с)"
+          data-holding-label="Удерживайте..."
+        ><span class="hold-fill"></span><span class="hold-label">Обновить (удерживать 2 с)</span></button>
       </div>
     </div>
   </div>
@@ -1976,8 +2031,106 @@
       });
     }
 
+    function bindHoldButton(btnId, onComplete) {
+      const btn = document.getElementById(btnId);
+      if (!btn || btn.dataset.holdBound === '1') return;
+      btn.dataset.holdBound = '1';
+
+      const durationMs = Number(btn.dataset.holdMs || 2200);
+      const defaultLabel = btn.dataset.defaultLabel || btn.textContent.trim();
+      const holdingLabel = btn.dataset.holdingLabel || 'Удерживайте...';
+      const fillEl = btn.querySelector('.hold-fill');
+      const labelEl = btn.querySelector('.hold-label');
+
+      let rafId = null;
+      let startTs = 0;
+      let activePointerId = null;
+
+      const resetVisual = () => {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        startTs = 0;
+        activePointerId = null;
+        if (fillEl) fillEl.style.width = '0%';
+        if (labelEl) labelEl.textContent = defaultLabel;
+      };
+
+      const step = (now) => {
+        if (!startTs) return;
+        const elapsed = now - startTs;
+        const pct = Math.min(100, (elapsed / durationMs) * 100);
+        if (fillEl) fillEl.style.width = pct.toFixed(1) + '%';
+        if (elapsed >= durationMs) {
+          resetVisual();
+          if (typeof onComplete === 'function') onComplete();
+          return;
+        }
+        rafId = requestAnimationFrame(step);
+      };
+
+      const startHold = (e) => {
+        if (btn.disabled) return;
+        if (e.type === 'pointerdown' && e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') {
+          return;
+        }
+        if (startTs) return;
+        if (e.pointerId !== undefined) {
+          activePointerId = e.pointerId;
+          try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        startTs = performance.now();
+        if (labelEl) labelEl.textContent = holdingLabel;
+        rafId = requestAnimationFrame(step);
+      };
+
+      const cancelHold = (e) => {
+        if (activePointerId !== null && e && e.pointerId !== undefined && e.pointerId !== activePointerId) {
+          return;
+        }
+        if (startTs) {
+          resetVisual();
+        }
+      };
+
+      btn.addEventListener('pointerdown', startHold);
+      btn.addEventListener('pointerup', cancelHold);
+      btn.addEventListener('pointercancel', cancelHold);
+      btn.addEventListener('pointerleave', cancelHold);
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+
+    function clearCurrentWorkoutFields() {
+      if (!currentWorkout || currentWorkout.isHistoryReadonly) return;
+
+      clearWorkoutDraft(currentWorkout);
+      const resetExercises = Array.isArray(currentWorkout.exercises)
+        ? currentWorkout.exercises.map(ex => ({
+            ...ex,
+            factSet1: '',
+            factSet2: '',
+            factSet3: '',
+            rir: ''
+          }))
+        : [];
+
+      const defaultFactDate = formatDateToDDMMYYYY(currentWorkout.factDate || currentWorkout.todayDate);
+      currentWorkout = {
+        ...currentWorkout,
+        exercises: resetExercises
+      };
+
+      renderWorkout(currentWorkout, { preserveDateInput: defaultFactDate, keepCalOpen: false });
+      if (fullscreenState && fullscreenState.mode === 'workout') {
+        openFullscreenWorkoutExercise(fullscreenState.idx);
+      }
+      setStatus(`Поля тренировки «${currentWorkout.split}» очищены`, 'ok');
+    }
+
     function openDraftRefreshModal(forceRefresh) {
       pendingRefreshForce = forceRefresh;
+      bindHoldButton('btnConfirmDraftRefresh', () => confirmDraftRefresh());
       const backdrop = document.getElementById('draftRefreshModalBackdrop');
       if (backdrop) backdrop.classList.add('open');
     }
@@ -3418,6 +3571,7 @@
       calViewYear = next.getFullYear();
       calViewMonth = next.getMonth();
       renderCalendarGrid();
+      bindHoldButton('btnClearWorkout', () => clearCurrentWorkoutFields());
     }
 
     async function ensureAnalyticsLoaded() {
@@ -3985,7 +4139,15 @@
           ? `<button id="btnSave" class="save-btn" disabled>Просмотр истории (сохранение недоступно)</button>`
           : `<button id="btnSave" class="save-btn" onclick="saveWorkout()">
                Сохранить тренировку (${escapeHtml(initialFactDate)})
-             </button>`
+             </button>
+             <button
+               type="button"
+               id="btnClearWorkout"
+               class="clear-workout-btn hold-action-btn"
+               data-hold-ms="2200"
+               data-default-label="Очистить тренировку (удерживать 2 с)"
+               data-holding-label="Удерживайте для очистки..."
+             ><span class="hold-fill"></span><span class="hold-label">Очистить тренировку (удерживать 2 с)</span></button>`
         }
       `;
 
