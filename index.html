@@ -1647,7 +1647,7 @@
   <header id="stickyTopShell" class="sticky-top-shell">
     <div class="sticky-top-inner">
       <div class="top-tabs" role="tablist" aria-label="Разделы приложения">
-        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v38</span>
+        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v39</span>
         <button
           id="tabAnalytics"
           type="button"
@@ -1766,10 +1766,10 @@
           id="btnConfirmDraftRefresh"
           class="confirm-btn-save hold-action-btn"
           style="background:#ef4444;border-color:rgba(239,68,68,0.65)"
-          data-hold-ms="2200"
-          data-default-label="Обновить (удерживать 2 с)"
-          data-holding-label="Удерживайте..."
-        ><span class="hold-fill"></span><span class="hold-label">Обновить (удерживать 2 с)</span></button>
+          data-hold-ms="4000"
+          data-default-label="Обновить"
+          data-holding-prefix="Обновить"
+        ><span class="hold-fill"></span><span class="hold-label">Обновить</span></button>
       </div>
     </div>
   </div>
@@ -2035,15 +2035,17 @@
       if (!btn || btn.dataset.holdBound === '1') return;
       btn.dataset.holdBound = '1';
 
-      const durationMs = Number(btn.dataset.holdMs || 2200);
+      const durationMs = Number(btn.dataset.holdMs || 4000);
       const defaultLabel = btn.dataset.defaultLabel || btn.textContent.trim();
-      const holdingLabel = btn.dataset.holdingLabel || 'Удерживайте...';
+      const holdingPrefix = btn.dataset.holdingPrefix || defaultLabel;
       const fillEl = btn.querySelector('.hold-fill');
       const labelEl = btn.querySelector('.hold-label');
 
       let rafId = null;
       let startTs = 0;
+      let activeInputType = '';
       let activePointerId = null;
+      let completed = false;
 
       const resetVisual = () => {
         if (rafId) {
@@ -2051,52 +2053,86 @@
           rafId = null;
         }
         startTs = 0;
+        activeInputType = '';
         activePointerId = null;
         if (fillEl) fillEl.style.width = '0%';
         if (labelEl) labelEl.textContent = defaultLabel;
       };
 
+      const finishHold = () => {
+        if (completed) return;
+        completed = true;
+        resetVisual();
+        if (typeof onComplete === 'function') {
+          onComplete();
+        }
+        setTimeout(() => { completed = false; }, 250);
+      };
+
       const step = (now) => {
-        if (!startTs) return;
+        if (!startTs || completed) return;
         const elapsed = now - startTs;
+        const remainingMs = Math.max(0, durationMs - elapsed);
+        const remSec = Math.max(1, Math.ceil(remainingMs / 1000));
         const pct = Math.min(100, (elapsed / durationMs) * 100);
         if (fillEl) fillEl.style.width = pct.toFixed(1) + '%';
+        if (labelEl) labelEl.textContent = `${holdingPrefix} (удерживайте ${remSec} с)`;
         if (elapsed >= durationMs) {
-          resetVisual();
-          if (typeof onComplete === 'function') onComplete();
+          finishHold();
           return;
         }
         rafId = requestAnimationFrame(step);
       };
 
-      const startHold = (e) => {
-        if (btn.disabled) return;
-        if (e.type === 'pointerdown' && e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') {
-          return;
-        }
+      const beginHold = (inputType, pointerId = null) => {
+        if (btn.disabled || completed) return;
         if (startTs) return;
-        if (e.pointerId !== undefined) {
-          activePointerId = e.pointerId;
-          try { btn.setPointerCapture(e.pointerId); } catch (_) {}
-        }
+        activeInputType = inputType;
+        activePointerId = pointerId;
         startTs = performance.now();
-        if (labelEl) labelEl.textContent = holdingLabel;
+        const initSec = Math.max(1, Math.ceil(durationMs / 1000));
+        if (labelEl) labelEl.textContent = `${holdingPrefix} (удерживайте ${initSec} с)`;
         rafId = requestAnimationFrame(step);
       };
 
-      const cancelHold = (e) => {
-        if (activePointerId !== null && e && e.pointerId !== undefined && e.pointerId !== activePointerId) {
-          return;
-        }
-        if (startTs) {
-          resetVisual();
-        }
+      const stopHold = (inputType = '', pointerId = null) => {
+        if (!startTs) return;
+        if (inputType && activeInputType && inputType !== activeInputType) return;
+        if (pointerId !== null && activePointerId !== null && pointerId !== activePointerId) return;
+        resetVisual();
       };
 
-      btn.addEventListener('pointerdown', startHold);
-      btn.addEventListener('pointerup', cancelHold);
-      btn.addEventListener('pointercancel', cancelHold);
-      btn.addEventListener('pointerleave', cancelHold);
+      if (window.PointerEvent) {
+        btn.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          beginHold('pointer', e.pointerId);
+        });
+        btn.addEventListener('pointerup', (e) => stopHold('pointer', e.pointerId));
+        btn.addEventListener('pointercancel', (e) => stopHold('pointer', e.pointerId));
+      } else {
+        btn.addEventListener('touchstart', (e) => {
+          if (e.touches && e.touches.length > 1) {
+            stopHold('touch');
+            return;
+          }
+          beginHold('touch');
+        }, { passive: true });
+        btn.addEventListener('touchend', () => stopHold('touch'));
+        btn.addEventListener('touchcancel', () => stopHold('touch'));
+
+        btn.addEventListener('mousedown', (e) => {
+          if (e.button !== 0) return;
+          beginHold('mouse');
+        });
+        window.addEventListener('mouseup', () => stopHold('mouse'));
+      }
+
+      btn.addEventListener('click', (e) => {
+        if (!completed) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      });
       btn.addEventListener('contextmenu', (e) => e.preventDefault());
     }
 
@@ -4150,10 +4186,10 @@
                type="button"
                id="btnClearWorkout"
                class="clear-workout-btn hold-action-btn"
-               data-hold-ms="2200"
-               data-default-label="Очистить тренировку (удерживать 2 с)"
-               data-holding-label="Удерживайте для очистки..."
-             ><span class="hold-fill"></span><span class="hold-label">Очистить тренировку (удерживать 2 с)</span></button>`
+               data-hold-ms="4000"
+               data-default-label="Очистить тренировку"
+               data-holding-prefix="Очистить тренировку"
+             ><span class="hold-fill"></span><span class="hold-label">Очистить тренировку</span></button>`
         }
       `;
 
