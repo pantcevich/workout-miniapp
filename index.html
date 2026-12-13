@@ -856,46 +856,50 @@
     }
 
     @media (orientation: landscape) {
-      body.analytics-locked-scroll .sticky-top-inner {
+      .sticky-top-inner {
         max-width: none;
       }
 
-      body.analytics-locked-scroll .container {
+      .container {
         max-width: none;
       }
 
-      body.analytics-locked-scroll .analytics-sidebar {
-        position: fixed;
-        top: calc(var(--sticky-header-h, 64px) + 10px);
-        left: max(12px, env(safe-area-inset-left));
-        width: clamp(190px, 24vw, 248px);
-        z-index: 300;
-        display: flex;
-        flex-direction: column;
+      .analytics-layout {
+        display: grid;
+        grid-template-columns: clamp(190px, 24vw, 248px) minmax(0, 1fr);
+        gap: 14px;
+        align-items: start;
+      }
+
+      .analytics-sidebar {
+        position: static;
+        width: 100%;
+        display: block;
         visibility: visible;
         opacity: 1;
       }
 
-      body.analytics-locked-scroll .analytics-sidebar .analytics-filter-card {
+      .analytics-sidebar .analytics-filter-card {
         display: block;
         width: 100%;
         margin-bottom: 0;
         padding: 12px;
       }
 
-      body.analytics-locked-scroll .analytics-sidebar .analytics-top-compact {
+      .analytics-sidebar .analytics-top-compact {
         flex-direction: column;
         align-items: stretch;
         gap: 10px;
       }
 
-      body.analytics-locked-scroll .analytics-sidebar .analytics-top-compact .mini-btn {
+      .analytics-sidebar .analytics-top-compact .mini-btn {
         width: 100%;
         text-align: center;
       }
 
-      body.analytics-locked-scroll .analytics-main {
-        padding-left: calc(clamp(190px, 24vw, 248px) + 14px);
+      .analytics-main {
+        min-width: 0;
+        padding-left: 0;
       }
     }
 
@@ -1608,8 +1612,8 @@
     function syncLandscapeAnalyticsScrollLock() {
       const isLandscape = window.matchMedia('(orientation: landscape)').matches;
       const locked = activeTab === 'analytics' && isLandscape;
-      document.documentElement.classList.toggle('analytics-locked-scroll', locked);
-      document.body.classList.toggle('analytics-locked-scroll', locked);
+      document.documentElement.classList.remove('analytics-locked-scroll');
+      document.body.classList.remove('analytics-locked-scroll');
       if (locked) {
         window.scrollTo(0, 0);
       }
