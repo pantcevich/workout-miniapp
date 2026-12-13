@@ -36,9 +36,14 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    :root {
+      --sticky-header-h: 64px;
+      --sidebar-w: 248px;
+    }
+
     body {
       margin: 0;
-      padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+      padding: 0 0 calc(14px + env(safe-area-inset-bottom));
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -50,10 +55,26 @@
       overflow: hidden;
     }
 
+    .sticky-top-shell {
+      position: sticky;
+      top: 0;
+      z-index: 400;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.65);
+    }
+
+    .sticky-top-inner {
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
     .container {
       max-width: 520px;
       margin: 0 auto;
-      padding-bottom: 32px;
+      padding: 12px 14px 32px;
     }
 
     .top-tabs {
@@ -61,7 +82,7 @@
       grid-template-columns: 1fr 1fr;
       gap: 6px;
       padding: 4px;
-      margin-bottom: 12px;
+      margin-bottom: 0;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
@@ -134,10 +155,10 @@
     }
 
     .status-box {
-      margin-top: 10px;
-      padding: 10px 12px;
+      margin-top: 8px;
+      padding: 8px 12px;
       border-radius: 10px;
-      font-size: 13px;
+      font-size: 12.5px;
       background: var(--card);
       border: 1px solid var(--border);
       color: var(--muted);
@@ -828,6 +849,59 @@
       font-style: italic;
     }
 
+    @media (orientation: landscape) and (min-width: 560px) {
+      .sticky-top-inner {
+        max-width: none;
+      }
+
+      .container {
+        max-width: none;
+        padding: 12px 14px 32px;
+      }
+
+      .analytics-layout {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+      }
+
+      .analytics-sidebar {
+        position: sticky;
+        top: calc(var(--sticky-header-h, 64px) + 12px);
+        width: var(--sidebar-w, 248px);
+        flex: 0 0 var(--sidebar-w, 248px);
+        align-self: flex-start;
+        max-height: calc(100dvh - var(--sticky-header-h, 64px) - 24px);
+        overflow-y: auto;
+        z-index: 200;
+      }
+
+      .analytics-sidebar .analytics-filter-card {
+        margin-bottom: 0;
+        padding: 12px;
+      }
+
+      .analytics-sidebar .analytics-top-compact {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+
+      .analytics-sidebar .analytics-top-compact .mini-btn {
+        width: 100%;
+        text-align: center;
+      }
+
+      .analytics-main {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      .analytics-main .chart-card:first-child {
+        margin-top: 0;
+      }
+    }
+
     /* Полноэкранный режим без верхней полосы, с ограничением пропорций 9:16 / 16:9 */
     .fullscreen-overlay {
       position: fixed;
@@ -1077,28 +1151,32 @@
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="top-tabs" role="tablist" aria-label="Разделы приложения">
-      <button
-        id="tabWorkout"
-        type="button"
-        class="tab-btn active"
-        role="tab"
-        aria-selected="true"
-        onclick="switchTab('workout')"
-      >Тренировка</button>
-      <button
-        id="tabAnalytics"
-        type="button"
-        class="tab-btn"
-        role="tab"
-        aria-selected="false"
-        onclick="switchTab('analytics')"
-      >Аналитика</button>
+  <header id="stickyTopShell" class="sticky-top-shell">
+    <div class="sticky-top-inner">
+      <div class="top-tabs" role="tablist" aria-label="Разделы приложения">
+        <button
+          id="tabWorkout"
+          type="button"
+          class="tab-btn active"
+          role="tab"
+          aria-selected="true"
+          onclick="switchTab('workout')"
+        >Тренировка</button>
+        <button
+          id="tabAnalytics"
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          onclick="switchTab('analytics')"
+        >Аналитика</button>
+      </div>
+
+      <div id="statusBox" class="status-box"></div>
     </div>
+  </header>
 
-    <div id="statusBox" class="status-box"></div>
-
+  <div class="container">
     <div id="viewsViewport" class="views-viewport">
       <div id="viewsTrack" class="views-track">
         <section id="panelWorkout" class="view-panel" role="tabpanel" aria-labelledby="tabWorkout">
@@ -1110,22 +1188,28 @@
         </section>
 
         <section id="panelAnalytics" class="view-panel" role="tabpanel" aria-labelledby="tabAnalytics">
-          <div class="analytics-filter-card">
-            <div class="analytics-top analytics-top-compact">
-              <button id="btnRefreshAnalytics" type="button" class="mini-btn" onclick="loadAnalytics(true)">
-                Обновить
-              </button>
-              <div class="select-field analytics-split-field">
-                <select id="splitSelect" aria-label="Выбор тренировки" onchange="onSplitChange()">
-                  <option value="Тренировка А">Тренировка А</option>
-                  <option value="Тренировка Б">Тренировка Б</option>
-                  <option value="Тренировка В">Тренировка В</option>
-                </select>
+          <div class="analytics-layout">
+            <aside id="analyticsSidebar" class="analytics-sidebar" aria-label="Панель управления аналитикой">
+              <div class="analytics-filter-card">
+                <div class="analytics-top analytics-top-compact">
+                  <button id="btnRefreshAnalytics" type="button" class="mini-btn" onclick="loadAnalytics(true)">
+                    Обновить
+                  </button>
+                  <div class="select-field analytics-split-field">
+                    <select id="splitSelect" aria-label="Выбор тренировки" onchange="onSplitChange()">
+                      <option value="Тренировка А">Тренировка А</option>
+                      <option value="Тренировка Б">Тренировка Б</option>
+                      <option value="Тренировка В">Тренировка В</option>
+                    </select>
+                  </div>
+                </div>
               </div>
+            </aside>
+
+            <div class="analytics-main">
+              <div id="analyticsChartsArea"></div>
             </div>
           </div>
-
-          <div id="analyticsChartsArea"></div>
         </section>
       </div>
     </div>
@@ -1487,11 +1571,21 @@
       }
     });
 
+    function syncStickyHeaderHeight() {
+      const header = document.getElementById('stickyTopShell');
+      if (!header) return;
+      const h = Math.round(header.getBoundingClientRect().height);
+      if (h > 0) {
+        document.documentElement.style.setProperty('--sticky-header-h', `${h}px`);
+      }
+    }
+
     function setStatus(text, type = '') {
       const box = document.getElementById('statusBox');
       if (!box) return;
       box.textContent = text;
       box.className = 'status-box show' + (type ? ' ' + type : '');
+      requestAnimationFrame(syncStickyHeaderHeight);
     }
 
     window.addEventListener('error', (event) => {
@@ -2229,10 +2323,17 @@
       }
     }
 
-    window.addEventListener('resize', redrawAllVisibleCharts);
-    window.addEventListener('orientationchange', () => {
-      setTimeout(redrawAllVisibleCharts, 140);
+    window.addEventListener('resize', () => {
+      syncStickyHeaderHeight();
+      redrawAllVisibleCharts();
     });
+    window.addEventListener('orientationchange', () => {
+      setTimeout(() => {
+        syncStickyHeaderHeight();
+        redrawAllVisibleCharts();
+      }, 140);
+    });
+    window.addEventListener('DOMContentLoaded', syncStickyHeaderHeight);
 
     function pad2(n) {
       return String(n).padStart(2, '0');
