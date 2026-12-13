@@ -938,8 +938,48 @@
         overflow-y: auto;
       }
 
+      .analytics-side-rail-controls {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        width: 100%;
+      }
+
+      .analytics-side-rail-controls .mini-btn {
+        width: 100%;
+        padding: 9px 10px;
+        font-size: 13px;
+        font-weight: 700;
+        border-radius: 10px;
+      }
+
+      .analytics-side-rail-controls .select-field label {
+        display: block;
+        margin-bottom: 5px;
+      }
+
+      .analytics-side-rail-controls .select-field select {
+        width: 100%;
+        padding: 9px 8px;
+        font-size: 13px;
+        border-radius: 10px;
+      }
+
+      .analytics-side-rail-controls .status-box {
+        margin-top: 0;
+        padding: 8px 10px;
+        font-size: 12px;
+        line-height: 1.35;
+      }
+
+      body.analytics-wide-mode #analyticsStickyBar {
+        display: none;
+      }
+
       .analytics-side-rail-box {
+        margin-top: 12px;
         flex: 1 1 auto;
+        min-height: 90px;
         width: 100%;
         background: var(--card-2);
         border: 1px dashed #64748b;
@@ -1241,20 +1281,22 @@
         >Аналитика</button>
       </div>
 
-      <div id="analyticsStickyBar" class="analytics-sticky-bar" aria-label="Панель управления аналитикой">
-        <button id="btnRefreshAnalytics" type="button" class="mini-btn" onclick="loadAnalytics(true)">
-          Обновить
-        </button>
-        <div class="select-field analytics-split-field">
-          <select id="splitSelect" aria-label="Выбор тренировки" onchange="onSplitChange()">
-            <option value="Тренировка А">Тренировка А</option>
-            <option value="Тренировка Б">Тренировка Б</option>
-            <option value="Тренировка В">Тренировка В</option>
-          </select>
+      <div id="headerControlsAnchor">
+        <div id="analyticsStickyBar" class="analytics-sticky-bar" aria-label="Панель управления аналитикой">
+          <button id="btnRefreshAnalytics" type="button" class="mini-btn" onclick="loadAnalytics(true)">
+            Обновить
+          </button>
+          <div class="select-field analytics-split-field">
+            <select id="splitSelect" aria-label="Выбор тренировки" onchange="onSplitChange()">
+              <option value="Тренировка А">Тренировка А</option>
+              <option value="Тренировка Б">Тренировка Б</option>
+              <option value="Тренировка В">Тренировка В</option>
+            </select>
+          </div>
         </div>
-      </div>
 
-      <div id="statusBox" class="status-box"></div>
+        <div id="statusBox" class="status-box"></div>
+      </div>
     </div>
   </header>
 
@@ -1280,7 +1322,8 @@
     </div>
   </div>
 
-  <aside id="analyticsSideRail" class="analytics-side-rail" aria-label="Боковая панель заглушка">
+  <aside id="analyticsSideRail" class="analytics-side-rail" aria-label="Боковая панель аналитики">
+    <div id="sideRailControls" class="analytics-side-rail-controls"></div>
     <div class="analytics-side-rail-box">скоро здесь будут кнопки!</div>
   </aside>
 
@@ -1677,15 +1720,61 @@
       return s;
     }
 
+    function isLandscapeViewport() {
+      if (window.matchMedia) {
+        return window.matchMedia('(orientation: landscape)').matches;
+      }
+      return window.innerWidth > window.innerHeight;
+    }
+
+    function syncControlsForOrientation() {
+      const btnRefresh = document.getElementById('btnRefreshAnalytics');
+      const splitField = document.querySelector('.analytics-split-field');
+      const statusBox = document.getElementById('statusBox');
+      const stickyBar = document.getElementById('analyticsStickyBar');
+      const headerAnchor = document.getElementById('headerControlsAnchor');
+      const railControls = document.getElementById('sideRailControls');
+
+      if (!btnRefresh || !splitField || !statusBox || !stickyBar || !headerAnchor || !railControls) return;
+
+      const shouldDockInRail = (activeTab === 'analytics') && isLandscapeViewport();
+
+      if (shouldDockInRail) {
+        if (btnRefresh.parentElement !== railControls) {
+          railControls.appendChild(btnRefresh);
+        }
+        if (splitField.parentElement !== railControls) {
+          railControls.appendChild(splitField);
+        }
+        if (statusBox.parentElement !== railControls) {
+          railControls.appendChild(statusBox);
+        }
+      } else {
+        if (btnRefresh.parentElement !== stickyBar) {
+          stickyBar.insertBefore(btnRefresh, splitField.parentElement === stickyBar ? splitField : null);
+        }
+        if (splitField.parentElement !== stickyBar) {
+          stickyBar.appendChild(splitField);
+        }
+        if (statusBox.parentElement !== headerAnchor) {
+          headerAnchor.appendChild(statusBox);
+        }
+      }
+    }
+
     function syncAnalyticsTopBar() {
       const isAnalytics = activeTab === 'analytics';
+      document.body.classList.toggle('analytics-wide-mode', isAnalytics);
+      syncControlsForOrientation();
       const bar = document.getElementById('analyticsStickyBar');
       if (bar) {
-        bar.classList.toggle('is-visible', isAnalytics);
+        bar.classList.toggle('is-visible', isAnalytics && !isLandscapeViewport());
       }
-      document.body.classList.toggle('analytics-wide-mode', isAnalytics);
       syncStickyHeaderHeight();
-      requestAnimationFrame(syncStickyHeaderHeight);
+      requestAnimationFrame(() => {
+        syncControlsForOrientation();
+        syncStickyHeaderHeight();
+      });
     }
 
     function switchTab(tabName) {
