@@ -1461,6 +1461,30 @@
       justify-content: flex-end;
     }
 
+    #draftRefreshModalBackdrop .confirm-modal-footer {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    #draftRefreshModalBackdrop .confirm-btn-back,
+    #draftRefreshModalBackdrop .confirm-btn-save {
+      width: 100%;
+      min-width: 0;
+      height: 44px;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 12.5px;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-sizing: border-box;
+    }
+
     .confirm-btn-back {
       padding: 9px 14px;
       border-radius: 10px;
@@ -1647,7 +1671,7 @@
   <header id="stickyTopShell" class="sticky-top-shell">
     <div class="sticky-top-inner">
       <div class="top-tabs" role="tablist" aria-label="Разделы приложения">
-        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v39</span>
+        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v40</span>
         <button
           id="tabAnalytics"
           type="button"
@@ -1767,9 +1791,9 @@
           class="confirm-btn-save hold-action-btn"
           style="background:#ef4444;border-color:rgba(239,68,68,0.65)"
           data-hold-ms="4000"
-          data-default-label="Обновить"
-          data-holding-prefix="Обновить"
-        ><span class="hold-fill"></span><span class="hold-label">Обновить</span></button>
+          data-default-label="Удалить черновик"
+          data-holding-prefix="Удалить черновик"
+        ><span class="hold-fill"></span><span class="hold-label">Удалить черновик</span></button>
       </div>
     </div>
   </div>
