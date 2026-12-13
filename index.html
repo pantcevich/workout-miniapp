@@ -1158,7 +1158,6 @@
 
       .chart-card:not(.fullscreen-overlay .chart-card) .chart-canvas {
         flex: 1 1 auto;
-        height: 100%;
         min-height: 210px;
       }
 
@@ -1648,7 +1647,7 @@
   <header id="stickyTopShell" class="sticky-top-shell">
     <div class="sticky-top-inner">
       <div class="top-tabs" role="tablist" aria-label="Разделы приложения">
-        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v37</span>
+        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v38</span>
         <button
           id="tabAnalytics"
           type="button"
@@ -3257,8 +3256,15 @@
         if (inst.fitContainer) {
           const availH = Math.floor((wrap.clientHeight || rect.height || 180) - padV);
           height = Math.max(85, availH);
-        } else if (isLandscapeViewport() && wrap.clientHeight > 140) {
-          height = Math.max(185, Math.floor(wrap.clientHeight - padV));
+        } else if (isLandscapeViewport()) {
+          const splitBody = wrap.parentElement;
+          const sideGrid = splitBody ? splitBody.querySelector('.plan-compare-grid') : null;
+          const targetWrapH = sideGrid && sideGrid.offsetHeight > 140
+            ? sideGrid.offsetHeight
+            : (wrap.clientHeight > 140 ? wrap.clientHeight : 0);
+          if (targetWrapH > 140) {
+            height = Math.max(210, Math.floor(targetWrapH - padV));
+          }
         }
       }
 
