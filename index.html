@@ -1401,6 +1401,49 @@
       margin: 0 0 12px;
     }
 
+        .incomplete-preview-list {
+      margin: 0 0 12px;
+      padding: 8px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      max-height: 168px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .incomplete-preview-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.3;
+      color: #cbd5e1;
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.45);
+    }
+
+    .incomplete-preview-row:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .incomplete-preview-ex {
+      font-weight: 600;
+      color: var(--text);
+      min-width: 0;
+    }
+
+    .incomplete-preview-vals {
+      font-weight: 700;
+      color: #93c5fd;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+
     .incomplete-actions {
       display: flex;
       flex-direction: column;
@@ -1510,7 +1553,7 @@
   <header id="stickyTopShell" class="sticky-top-shell">
     <div class="sticky-top-inner">
       <div class="top-tabs" role="tablist" aria-label="Разделы приложения">
-        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v32</span>
+        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v33</span>
         <button
           id="tabAnalytics"
           type="button"
@@ -1587,6 +1630,7 @@
     <div class="incomplete-modal" role="dialog" aria-modal="true" aria-labelledby="incompleteModalTitle">
       <h3 id="incompleteModalTitle" class="incomplete-modal-title">Найдена тренировка без заполненных подходов</h3>
       <p id="incompleteModalDesc" class="incomplete-modal-desc"></p>
+      <div id="incompletePreviewList" class="incomplete-preview-list"></div>
       <div class="incomplete-actions">
         <button type="button" id="btnIncompleteSkip" class="choice-btn choice-btn-skip" onclick="resolveIncompleteWorkout('skip')">
           1. Пропустить тренировку (записать 0 в подходах и RIR)
@@ -1704,6 +1748,20 @@
       return `${inc.planDate || ''}__${inc.factDate || ''}__${inc.split || ''}`;
     }
 
+    function getExercisePlanValuesForIncomplete(ex) {
+      const corrW = toFiniteOrNull(ex.corrWeight);
+      const planW = toFiniteOrNull(ex.planWeight);
+      const wVal = corrW !== null ? corrW : planW;
+      const corrReps = toFiniteOrNull(ex.corrReps);
+      const planReps = toFiniteOrNull(ex.planReps);
+      const repsVal = corrReps !== null ? Math.round(corrReps) : (planReps !== null ? Math.round(planReps) : 0);
+      return {
+        wText: wVal !== null ? `${formatWeightShort(wVal)} кг` : '— кг',
+        repsVal,
+        rirVal: 2
+      };
+    }
+
     function openIncompleteWorkoutModal(inc) {
       if (!inc || !Array.isArray(inc.exercises) || !inc.exercises.length) return;
       const key = getIncompleteKey(inc);
@@ -1711,12 +1769,39 @@
       pendingIncompleteWorkout = inc;
 
       const descEl = document.getElementById('incompleteModalDesc');
+      const listEl = document.getElementById('incompletePreviewList');
+      const planSubEl = document.querySelector('#btnIncompletePlan .incomplete-subnote');
       const backdrop = document.getElementById('incompleteModalBackdrop');
       if (!descEl || !backdrop) return;
 
       const fDate = formatDateToDDMMYYYY(inc.factDate);
       const pDate = inc.planDate ? formatDateToDDMMYYYY(inc.planDate) : '—';
-      descEl.textContent = `Для тренировки «${inc.split}» (факт дата: ${fDate}, план: ${pDate}) указана дата, но не заполнены подходы (${inc.exercises.length} упр.). Выберите, как обработать запись:`;
+      descEl.textContent = `Для тренировки «${inc.split}» (факт дата: ${fDate}, план: ${pDate}) указана дата, но не заполнены подходы (${inc.exercises.length} упр.). Будут записаны следующие значения по варианту 2:`;
+
+      const summaryParts = [];
+      if (listEl) {
+        listEl.innerHTML = inc.exercises.map((ex, idx) => {
+          const pv = getExercisePlanValuesForIncomplete(ex);
+          summaryParts.push(`${pv.repsVal}×3 (RIR ${pv.rirVal})`);
+          return `
+            <div class="incomplete-preview-row">
+              <span class="incomplete-preview-ex">${idx + 1}. ${escapeHtml(ex.exercise)}</span>
+              <span class="incomplete-preview-vals">${escapeHtml(pv.wText)} · подходы: ${pv.repsVal}, ${pv.repsVal}, ${pv.repsVal} · RIR ${pv.rirVal}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (planSubEl) {
+        const uniqueSummary = Array.from(new Set(inc.exercises.map(ex => {
+          const pv = getExercisePlanValuesForIncomplete(ex);
+          return `${pv.repsVal}, ${pv.repsVal}, ${pv.repsVal} (RIR ${pv.rirVal})`;
+        })));
+        planSubEl.textContent = uniqueSummary.length === 1
+          ? `Запишет во всех упражнениях: ${uniqueSummary[0]}`
+          : `Запишет по каждому упражнению: ${uniqueSummary.join(' / ')}`;
+      }
+
       backdrop.classList.add('open');
     }
 
