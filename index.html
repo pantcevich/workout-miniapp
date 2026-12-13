@@ -76,7 +76,7 @@
     .container {
       max-width: 520px;
       margin: 0 auto;
-      padding: 12px 14px 32px;
+      padding: 12px 14px 12px;
     }
 
     .top-tabs {
@@ -165,6 +165,7 @@
 
     .views-track {
       display: flex;
+      align-items: flex-start;
       width: 200%;
       transform: translateX(0%);
       transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
@@ -179,6 +180,12 @@
       width: 50%;
       flex: 0 0 50%;
       min-width: 0;
+    }
+
+    .views-track:not(.show-workout) #panelWorkout,
+    .views-track.show-workout #panelAnalytics {
+      max-height: 0;
+      overflow: hidden;
     }
 
     .hero-btn {
@@ -1590,7 +1597,7 @@
   <header id="stickyTopShell" class="sticky-top-shell">
     <div class="sticky-top-inner">
       <div class="top-tabs" role="tablist" aria-label="Разделы приложения">
-        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v34</span>
+        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v35</span>
         <button
           id="tabAnalytics"
           type="button"
