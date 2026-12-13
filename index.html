@@ -2744,12 +2744,268 @@
       renderCalendarGrid();
     }
 
+    async function ensureAnalyticsLoaded() {
+      if (analyticsData && Array.isArray(analyticsData.exercises)) {
+        return analyticsData;
+      }
+      if (!analyticsLoading) {
+        await loadAnalytics(false);
+      } else {
+        // Wait briefly if already loading
+        const start = Date.now();
+        while (analyticsLoading && Date.now() - start < 8000) {
+          await new Promise(r => setTimeout(r, 80));
+        }
+      }
+      return analyticsData;
+    }
+
+    function findWorkoutSnapshotForDate(ddmmyyyyDate) {
+      const targetDate = formatDateToDDMMYYYY(ddmmyyyyDate);
+      if (!targetDate) return null;
+
+      // First check if currentWorkout itself already carries exercises for this date
+      if (currentWorkout && Array.isArray(currentWorkout.exercises)) {
+        const curFact = formatDateToDDMMYYYY(currentWorkout.factDate || currentWorkout.todayDate || '');
+        if (curFact === targetDate) {
+          const hasAnyFact = currentWorkout.exercises.some(ex =>
+            toFiniteOrNull(ex.factSet1) !== null ||
+            toFiniteOrNull(ex.factSet2) !== null ||
+            toFiniteOrNull(ex.factSet3) !== null ||
+            toFiniteOrNull(ex.rir) !== null
+          );
+          if (hasAnyFact) {
+            return {
+              date: targetDate,
+              split: normalizeSplitName(currentWorkout.split || ''),
+              planDate: currentWorkout.planDate || '',
+              byExercise: currentWorkout.exercises.reduce((acc, ex) => {
+                acc[String(ex.exercise || '').trim()] = {
+                  rowIndex: ex.rowIndex,
+                  planWeight: ex.planWeight,
+                  planReps: ex.planReps,
+                  corrWeight: ex.corrWeight,
+                  corrReps: ex.corrReps,
+                  corrEqWeight: ex.corrEqWeight,
+                  targetRir: ex.targetRir,
+                  factSet1: ex.factSet1 ?? '',
+                  factSet2: ex.factSet2 ?? '',
+                  factSet3: ex.factSet3 ?? '',
+                  rir: ex.rir ?? ''
+                };
+                return acc;
+              }, {})
+            };
+          }
+        }
+      }
+
+      if (!analyticsData || !Array.isArray(analyticsData.exercises)) {
+        return null;
+      }
+
+      const byExercise = {};
+      let matchedSplit = '';
+      let matchedPlanDate = '';
+
+      analyticsData.exercises.forEach(exBlock => {
+        const pts = Array.isArray(exBlock.points) ? exBlock.points : [];
+        // Prefer point matching factDate or date with actual fact execution
+        const matchingPts = pts.filter(pt => {
+          const pFact = pt.factDate ? formatDateToDDMMYYYY(pt.factDate) : '';
+          const pDate = pt.date ? formatDateToDDMMYYYY(pt.date) : '';
+          return (pFact === targetDate || pDate === targetDate) && pointHasFactExecution(pt);
+        });
+
+        const chosen = matchingPts.length ? matchingPts[matchingPts.length - 1] : null;
+        if (!chosen) return;
+
+        const exName = String(exBlock.exercise || '').trim();
+        if (!matchedSplit && exBlock.split) {
+          matchedSplit = normalizeSplitName(exBlock.split);
+        }
+        if (!matchedPlanDate && (chosen.planDate || chosen.date)) {
+          matchedPlanDate = chosen.planDate || chosen.date;
+        }
+
+        const sets = getFactSetsArray(chosen);
+        byExercise[exName] = {
+          rowIndex: chosen.rowIndex ?? exBlock.rowIndex,
+          planWeight: chosen.planWeight,
+          planReps: chosen.planReps,
+          corrWeight: chosen.corrWeight,
+          corrReps: chosen.corrReps,
+          corrEqWeight: chosen.corrEqWeight,
+          targetRir: chosen.targetRir,
+          factSet1: chosen.factSet1 ?? (sets[0] ?? ''),
+          factSet2: chosen.factSet2 ?? (sets[1] ?? ''),
+          factSet3: chosen.factSet3 ?? (sets[2] ?? ''),
+          rir: chosen.rir ?? ''
+        };
+      });
+
+      if (!Object.keys(byExercise).length) {
+        return null;
+      }
+
+      return {
+        date: targetDate,
+        split: matchedSplit,
+        planDate: matchedPlanDate,
+        byExercise
+      };
+    }
+
+    function captureDefaultWorkoutDraft(workout) {
+      if (!workout || !Array.isArray(workout.exercises)) return [];
+      return workout.exercises.map(ex => ({
+        rowIndex: ex.rowIndex,
+        planWeight: ex.planWeight,
+        planReps: ex.planReps,
+        corrWeight: ex.corrWeight,
+        corrReps: ex.corrReps,
+        corrEqWeight: ex.corrEqWeight,
+        targetRir: ex.targetRir,
+        factSet1: '',
+        factSet2: '',
+        factSet3: '',
+        rir: ''
+      }));
+    }
+
+    function applyDateDataToWorkoutView(ddmmyyyyDate) {
+      if (!currentWorkout || !Array.isArray(currentWorkout.exercises)) return false;
+      const targetDate = formatDateToDDMMYYYY(ddmmyyyyDate);
+
+      if (!Array.isArray(currentWorkout._defaultExercises)) {
+        currentWorkout._defaultExercises = captureDefaultWorkoutDraft(currentWorkout);
+      }
+
+      const snap = findWorkoutSnapshotForDate(targetDate);
+
+      if (snap) {
+        const snapSplit = snap.split || normalizeSplitName(currentWorkout.split);
+        const sameSplitExercises = currentWorkout.exercises.filter(ex => {
+          const exSplit = normalizeSplitName(ex.split || currentWorkout.split);
+          return !snapSplit || !exSplit || exSplit === snapSplit;
+        });
+
+        // If the completed workout on this date belongs to a different split (e.g., Тренировка Б vs А),
+        // we can rebuild exercises from the snapshot if available or map matching exercise names.
+        const hasNameMatches = currentWorkout.exercises.some(ex =>
+          Object.prototype.hasOwnProperty.call(snap.byExercise, String(ex.exercise || '').trim())
+        );
+
+        if (!hasNameMatches && Object.keys(snap.byExercise).length > 0) {
+          currentWorkout.exercises = Object.keys(snap.byExercise).map((name, idx) => {
+            const s = snap.byExercise[name];
+            return {
+              rowIndex: s.rowIndex ?? (idx + 1),
+              exercise: name,
+              split: snap.split || currentWorkout.split,
+              planWeight: s.planWeight,
+              planReps: s.planReps,
+              corrWeight: s.corrWeight,
+              corrReps: s.corrReps,
+              corrEqWeight: s.corrEqWeight,
+              targetRir: s.targetRir,
+              factSet1: s.factSet1,
+              factSet2: s.factSet2,
+              factSet3: s.factSet3,
+              rir: s.rir
+            };
+          });
+          if (snap.split) currentWorkout.split = snap.split;
+          if (snap.planDate) currentWorkout.planDate = snap.planDate;
+        } else {
+          currentWorkout.exercises = currentWorkout.exercises.map((ex, idx) => {
+            const defEx = currentWorkout._defaultExercises[idx] || ex;
+            const s = snap.byExercise[String(ex.exercise || '').trim()];
+            if (s) {
+              return {
+                ...ex,
+                rowIndex: s.rowIndex ?? ex.rowIndex,
+                planWeight: s.planWeight ?? defEx.planWeight,
+                planReps: s.planReps ?? defEx.planReps,
+                corrWeight: s.corrWeight !== undefined ? s.corrWeight : defEx.corrWeight,
+                corrReps: s.corrReps !== undefined ? s.corrReps : defEx.corrReps,
+                corrEqWeight: s.corrEqWeight !== undefined ? s.corrEqWeight : defEx.corrEqWeight,
+                targetRir: s.targetRir ?? defEx.targetRir,
+                factSet1: s.factSet1 ?? '',
+                factSet2: s.factSet2 ?? '',
+                factSet3: s.factSet3 ?? '',
+                rir: s.rir ?? ''
+              };
+            }
+            return {
+              ...ex,
+              planWeight: defEx.planWeight,
+              planReps: defEx.planReps,
+              corrWeight: defEx.corrWeight,
+              corrReps: defEx.corrReps,
+              corrEqWeight: defEx.corrEqWeight,
+              targetRir: defEx.targetRir,
+              factSet1: '',
+              factSet2: '',
+              factSet3: '',
+              rir: ''
+            };
+          });
+        }
+
+        currentWorkout.factDate = targetDate;
+        renderWorkout(currentWorkout, { preserveDateInput: targetDate, keepCalOpen: calOpen });
+        if (fullscreenState && fullscreenState.mode === 'workout') {
+          openFullscreenWorkoutExercise(fullscreenState.idx);
+        }
+        setStatus(`Загружена выполненная тренировка за ${targetDate} (${currentWorkout.split})`, 'ok');
+        return true;
+      } else {
+        // Restore clean default plan/inputs when switching to a date without a completed workout
+        if (currentWorkout._defaultExercises && currentWorkout._defaultExercises.length) {
+          currentWorkout.exercises = currentWorkout.exercises.map((ex, idx) => {
+            const defEx = currentWorkout._defaultExercises[idx];
+            if (!defEx) return ex;
+            return {
+              ...ex,
+              rowIndex: defEx.rowIndex,
+              planWeight: defEx.planWeight,
+              planReps: defEx.planReps,
+              corrWeight: defEx.corrWeight,
+              corrReps: defEx.corrReps,
+              corrEqWeight: defEx.corrEqWeight,
+              targetRir: defEx.targetRir,
+              factSet1: '',
+              factSet2: '',
+              factSet3: '',
+              rir: ''
+            };
+          });
+        }
+        currentWorkout.factDate = targetDate;
+        renderWorkout(currentWorkout, { preserveDateInput: targetDate, keepCalOpen: calOpen });
+        if (fullscreenState && fullscreenState.mode === 'workout') {
+          openFullscreenWorkoutExercise(fullscreenState.idx);
+        }
+        return false;
+      }
+    }
+
+    async function handleWorkoutDateSelected(ddmmyyyyDate) {
+      const targetDate = formatDateToDDMMYYYY(ddmmyyyyDate);
+      if (!isValidDDMMYYYY(targetDate)) return;
+      await ensureAnalyticsLoaded();
+      applyDateDataToWorkoutView(targetDate);
+    }
+
     function selectCalendarDate(year, month, day) {
       const inputEl = document.getElementById('factDateInput');
       if (!inputEl) return;
-      inputEl.value = `${pad2(day)}.${pad2(month + 1)}.${year}`;
+      const chosenStr = `${pad2(day)}.${pad2(month + 1)}.${year}`;
+      inputEl.value = chosenStr;
       onFactDateChange();
       toggleCalendar(false);
+      handleWorkoutDateSelected(chosenStr);
     }
 
     function renderCalendarGrid() {
@@ -2820,6 +3076,9 @@
         calViewYear = parsed.getFullYear();
         calViewMonth = parsed.getMonth();
         if (calOpen) renderCalendarGrid();
+        if (formatted.length === 10) {
+          handleWorkoutDateSelected(formatted);
+        }
       }
     }
 
@@ -2841,9 +3100,10 @@
 
     function setTodayFactDate() {
       const now = new Date();
+      const todayStr = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getFullYear()}`;
       const inputEl = document.getElementById('factDateInput');
       if (inputEl) {
-        inputEl.value = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getFullYear()}`;
+        inputEl.value = todayStr;
         onFactDateChange();
       }
       calViewYear = now.getFullYear();
@@ -2852,6 +3112,7 @@
         renderCalendarGrid();
         toggleCalendar(false);
       }
+      handleWorkoutDateSelected(todayStr);
     }
 
     async function loadTodayWorkout(forceRefresh = true) {
@@ -2895,13 +3156,14 @@
       }
     }
 
-    function renderWorkout(workout) {
+    function renderWorkout(workout, opts = {}) {
       const area = document.getElementById('workoutArea');
       const formattedPlanDate = formatDateToDDMMYYYY(workout.planDate);
-      const initialFactDate = formatDateToDDMMYYYY(workout.todayDate);
+      const initialFactDate = formatDateToDDMMYYYY(opts.preserveDateInput || workout.factDate || workout.todayDate);
       const parsedInit = parseDDMMYYYYToDate(initialFactDate) || new Date();
       calViewYear = parsedInit.getFullYear();
       calViewMonth = parsedInit.getMonth();
+      calOpen = Boolean(opts.keepCalOpen);
 
       const cardsHtml = workout.exercises.map((ex, idx) => {
         const planW = toFiniteOrNull(ex.planWeight);
@@ -3008,7 +3270,7 @@
             </div>
           </div>
 
-          <div id="calendarPopover" class="calendar-popover">
+          <div id="calendarPopover" class="calendar-popover${calOpen ? ' open' : ''}">
             <div class="cal-header">
               <div id="calTitle" class="cal-title"></div>
               <div class="cal-nav-group">
