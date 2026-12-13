@@ -856,55 +856,22 @@
     }
 
     @media (orientation: landscape) {
-      html.analytics-locked-scroll,
-      body.analytics-locked-scroll {
-        height: 100dvh;
-        max-height: 100dvh;
-        overflow: hidden;
-        overscroll-behavior: none;
-        padding-bottom: 0;
-      }
-
       body.analytics-locked-scroll .sticky-top-inner {
         max-width: none;
       }
 
       body.analytics-locked-scroll .container {
         max-width: none;
-        height: calc(100dvh - var(--sticky-header-h, 64px));
-        max-height: calc(100dvh - var(--sticky-header-h, 64px));
-        padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
-        overflow: hidden;
-      }
-
-      body.analytics-locked-scroll .views-viewport,
-      body.analytics-locked-scroll .views-track,
-      body.analytics-locked-scroll #panelAnalytics {
-        height: 100%;
-        max-height: 100%;
-        overflow: hidden;
-      }
-
-      body.analytics-locked-scroll .analytics-layout {
-        display: flex;
-        align-items: stretch;
-        gap: 14px;
-        height: 100%;
-        max-height: 100%;
-        overflow: hidden;
       }
 
       body.analytics-locked-scroll .analytics-sidebar {
-        position: static;
-        width: clamp(210px, 26vw, 270px);
-        flex: 0 0 clamp(210px, 26vw, 270px);
-        height: 100%;
-        overflow: hidden;
-        flex-shrink: 0;
-        z-index: 200;
+        position: fixed;
+        top: calc(var(--sticky-header-h, 64px) + 10px);
+        left: max(12px, env(safe-area-inset-left));
+        width: clamp(190px, 24vw, 248px);
+        z-index: 300;
         display: flex;
         flex-direction: column;
-        justify-content: flex-start;
         visibility: visible;
         opacity: 1;
       }
@@ -928,25 +895,7 @@
       }
 
       body.analytics-locked-scroll .analytics-main {
-        flex: 1 1 auto;
-        min-width: 0;
-        height: 100%;
-        max-height: 100%;
-        padding-right: 4px;
-        padding-bottom: 16px;
-        overflow-y: auto;
-        overflow-x: hidden;
-        -webkit-overflow-scrolling: touch;
-        overscroll-behavior-y: contain;
-        touch-action: pan-y;
-      }
-
-      body.analytics-locked-scroll .analytics-main .chart-card:first-child {
-        margin-top: 0;
-      }
-
-      body.analytics-locked-scroll .analytics-main .chart-card:last-child {
-        margin-bottom: 0;
+        padding-left: calc(clamp(190px, 24vw, 248px) + 14px);
       }
     }
 
