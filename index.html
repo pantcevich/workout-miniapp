@@ -1514,6 +1514,7 @@
 
     let activeTab = 'analytics';
     let currentWorkout = null;
+    let workoutLoading = false;
     let calViewYear = new Date().getFullYear();
     let calViewMonth = new Date().getMonth();
     let calOpen = false;
@@ -1929,6 +1930,14 @@
           loadAnalytics(false);
         } else {
           renderSplitCharts();
+          setStatus('Аналитика обновлена', 'ok');
+        }
+      } else {
+        if (!currentWorkout && !workoutLoading) {
+          loadTodayWorkout(false);
+        } else if (currentWorkout) {
+          const formattedPlan = formatDateToDDMMYYYY(currentWorkout.planDate);
+          setStatus(`Загружена: ${currentWorkout.split} (план: ${formattedPlan})`, 'ok');
         }
       }
 
@@ -2845,9 +2854,13 @@
       }
     }
 
-    async function loadTodayWorkout() {
+    async function loadTodayWorkout(forceRefresh = true) {
+      if (workoutLoading) return;
+      if (currentWorkout && !forceRefresh) return;
+
       const btn = document.getElementById('btnToday');
-      btn.disabled = true;
+      workoutLoading = true;
+      if (btn) btn.disabled = true;
       setStatus('Загружаю следующую тренировку по очереди...');
 
       try {
@@ -2863,6 +2876,7 @@
           currentWorkout = null;
           calOpen = false;
           document.getElementById('workoutArea').innerHTML = '';
+          if (btn) btn.textContent = 'Тренировка сегодня';
           setStatus(data.message || 'Все тренировки выполнены', 'ok');
           return;
         }
@@ -2870,12 +2884,14 @@
         currentWorkout = data.workout;
         calOpen = false;
         renderWorkout(currentWorkout);
+        if (btn) btn.textContent = 'Обновить тренировку';
         const formattedPlan = formatDateToDDMMYYYY(currentWorkout.planDate);
         setStatus(`Загружена: ${currentWorkout.split} (план: ${formattedPlan})`, 'ok');
       } catch (err) {
         setStatus('Ошибка: ' + err.message, 'err');
       } finally {
-        btn.disabled = false;
+        workoutLoading = false;
+        if (btn) btn.disabled = false;
       }
     }
 
@@ -3097,11 +3113,14 @@
         }
 
         const savedDateDisplay = formatDateToDDMMYYYY(data.factDate || factDate);
-        setStatus(`Сохранено строк: ${data.savedCount}. Факт дата: ${savedDateDisplay}. Нажмите «Тренировка сегодня» для следующей.`, 'ok');
         closeFullscreenExercise();
         currentWorkout = null;
         document.getElementById('workoutArea').innerHTML = '';
+        const btnToday = document.getElementById('btnToday');
+        if (btnToday) btnToday.textContent = 'Тренировка сегодня';
         analyticsData = null;
+        setStatus(`Сохранено строк: ${data.savedCount} (${savedDateDisplay}). Загружаю следующую тренировку...`, 'ok');
+        await loadTodayWorkout(true);
       } catch (err) {
         setStatus('Ошибка сохранения: ' + err.message, 'err');
         btnSave.disabled = false;
