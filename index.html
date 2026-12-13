@@ -606,6 +606,21 @@
       border-color: var(--accent);
     }
 
+    .chart-legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .chart-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
     .chart-card {
       padding: 14px;
       background: var(--card);
@@ -806,12 +821,11 @@
     }
 
     .stat-box-fact {
-      border-style: dashed;
-      border-color: #475569;
-      background: rgba(15, 23, 42, 0.72);
+      border-color: rgba(34, 197, 94, 0.35);
+      background: rgba(15, 23, 42, 0.9);
     }
 
-    .stat-val-placeholder {
+    .stat-val-empty {
       font-size: 12px;
       font-weight: 500;
       color: var(--muted);
@@ -1108,6 +1122,12 @@
               </button>
             </div>
 
+            <div class="chart-legend-bar" aria-label="Легенда графиков">
+              <span class="chart-legend-item"><span class="series-dot series-dot-plan"></span>Жёсткий план</span>
+              <span class="chart-legend-item"><span class="series-dot series-dot-corr"></span>Корр. план экв.</span>
+              <span class="chart-legend-item"><span class="series-dot series-dot-fact"></span>Факт экв. вес</span>
+            </div>
+
             <div class="select-field">
               <label for="splitSelect">Тренировка</label>
               <select id="splitSelect" onchange="onSplitChange()">
@@ -1190,10 +1210,10 @@
         ]
       },
       factLoad: {
-        title: 'Фактически выполненная нагрузка',
+        title: 'Фактически выполненная нагрузка и эквивалент',
         paragraphs: [
-          'Резервный блок под фактические веса, повторения и RIR выбранной тренировки.',
-          'Отображение расчёта факта и соответствующий график будут добавлены на следующем шаге.'
+          'Сначала выводится фактически выполненная нагрузка: рабочий вес, 3 подхода и фактические повторения, а также запас повторений до отказа (RIR).',
+          'В скобках указывается эквивалентный вес при плановом числе повторений и RIR2 (по формуле Эпли с учётом фактического RIR), который отображается зелёной линией «Факт экв. вес» на графике.'
         ]
       }
     };
@@ -1281,10 +1301,11 @@
         corrW !== null ? corrW : planW,
         corrReps !== null ? corrReps : planReps,
         planReps !== null ? planReps : corrReps,
-        rawCorrEq
+        rawCorrEq,
+        targetRir
       );
 
-      const taskText = `${formatWeightShort(targetWeight)} кг 3×${targetReps !== null ? Math.round(targetReps) : '—'} RIR${targetRir}`;
+      const taskText = `${formatWeightShort(targetWeight)} кг 3×${targetReps !== null ? Math.round(targetReps) : '—'} RIR${formatRirShort(targetRir)}`;
       const eqText = eqLevel !== null ? `${formatWeightShort(eqLevel)} кг` : '—';
 
       const mainS1 = document.getElementById(`s1_${idx}`);
@@ -1410,9 +1431,9 @@
                   <span class="series-dot series-dot-fact" aria-hidden="true"></span>
                   <span class="stat-label">Фактически выполненная нагрузка</span>
                 </div>
-                <button type="button" class="help-btn" title="О блоке фактически выполненной нагрузки" onclick="openInfoModal('factLoad')">?</button>
+                <button type="button" class="help-btn" title="Как рассчитывается фактическая нагрузка и эквивалент" onclick="openInfoModal('factLoad')">?</button>
               </div>
-              <div id="statFactLoad_fs" class="stat-val stat-val-placeholder">Будет добавлено вместе с графиком факта</div>
+              <div id="statFactLoad_fs" class="stat-val">—</div>
             </div>
           </div>
         </div>
@@ -1638,24 +1659,63 @@
       return Number.isInteger(v) ? String(v) : v.toFixed(1).replace('.', ',');
     }
 
-    function calcEquivalentAtTargetReps(corrWeight, corrReps, targetReps, fallbackEq) {
-      if (fallbackEq !== null && Number.isFinite(fallbackEq)) {
+    function formatRirShort(v) {
+      if (v === null || v === undefined || !Number.isFinite(v)) return '2';
+      return Number.isInteger(v) ? String(v) : v.toFixed(1).replace('.', ',');
+    }
+
+    // Логика приведения веса и повторений к целевым повторениям при RIR = 2 (по модели таблицы «Программа тренировок» / формула Эпли)
+    function calcEquivalentAtTargetReps(workingWeight, workingReps, targetReps, fallbackEq, rirVal = 2, targetRir = 2) {
+      if (fallbackEq !== null && Number.isFinite(fallbackEq) && fallbackEq > 0) {
         return fallbackEq;
       }
-      if (!Number.isFinite(corrWeight) || corrWeight <= 0) return null;
-      const actualReps = Number.isFinite(corrReps) && corrReps > 0 ? corrReps : targetReps;
+      if (!Number.isFinite(workingWeight) || workingWeight <= 0) return null;
+      const actualReps = Number.isFinite(workingReps) && workingReps > 0 ? workingReps : targetReps;
       const goalReps = Number.isFinite(targetReps) && targetReps > 0 ? targetReps : actualReps;
       if (!Number.isFinite(actualReps) || actualReps <= 0 || !Number.isFinite(goalReps) || goalReps <= 0) {
-        return corrWeight;
+        return workingWeight;
       }
-      const epley1RM = corrWeight * (1 + actualReps / 30);
-      return epley1RM / (1 + goalReps / 30);
+      const rir = Number.isFinite(rirVal) ? rirVal : 2;
+      const gRir = Number.isFinite(targetRir) ? targetRir : 2;
+      const effActualReps = Math.max(1, actualReps + (rir - 2));
+      const effGoalReps = Math.max(1, goalReps + (gRir - 2));
+      const epley1RM = workingWeight * (1 + effActualReps / 30);
+      return epley1RM / (1 + effGoalReps / 30);
+    }
+
+    function getFactSetsArray(pt) {
+      const rawSets = [
+        toFiniteOrNull(pt.factSet1),
+        toFiniteOrNull(pt.factSet2),
+        toFiniteOrNull(pt.factSet3)
+      ];
+      return rawSets.filter(v => v !== null && Number.isFinite(v));
+    }
+
+    function calcFactEquivalentWeight(pt) {
+      const directEq = toFiniteOrNull(pt.factEqWeight);
+      if (directEq !== null && directEq > 0) {
+        return directEq;
+      }
+
+      const sets = getFactSetsArray(pt);
+      if (!sets.length) return null;
+
+      const workWeight = toFiniteOrNull(pt.corrWeight) ?? toFiniteOrNull(pt.planWeight);
+      if (!Number.isFinite(workWeight) || workWeight <= 0) return null;
+
+      const avgReps = sets.reduce((acc, v) => acc + v, 0) / sets.length;
+      const goalReps = toFiniteOrNull(pt.planReps) ?? toFiniteOrNull(pt.corrReps) ?? avgReps;
+      const factRir = toFiniteOrNull(pt.rir);
+      const rirForCalc = factRir !== null ? factRir : 2;
+
+      return calcEquivalentAtTargetReps(workWeight, avgReps, goalReps, null, rirForCalc, 2);
     }
 
     function formatHardPlanText(pt) {
       const w = formatWeightShort(pt.planWeight);
       const reps = pt.planReps !== null && Number.isFinite(pt.planReps) ? Math.round(pt.planReps) : '—';
-      const rir = pt.targetRir !== null && Number.isFinite(pt.targetRir) ? pt.targetRir : 2;
+      const rir = formatRirShort(pt.targetRir);
       if (w === '—' && reps === '—') return '—';
       return `${w} кг 3×${reps} RIR${rir}`;
     }
@@ -1670,14 +1730,53 @@
         ? Math.round(pt.corrReps)
         : (pt.planReps !== null && Number.isFinite(pt.planReps) ? Math.round(pt.planReps) : null);
       const repsStr = repsNum !== null ? String(repsNum) : '—';
-      const rir = pt.targetRir !== null && Number.isFinite(pt.targetRir) ? pt.targetRir : 2;
+      const rir = formatRirShort(pt.targetRir);
 
       const targetRepsNum = pt.planReps !== null && Number.isFinite(pt.planReps) ? Math.round(pt.planReps) : repsNum;
       const eqStr = formatWeightShort(pt.corrEqWeight);
       const goalRepsStr = targetRepsNum !== null ? String(targetRepsNum) : '—';
 
       if (w === '—' && repsStr === '—') return '—';
-      return `${w} кг 3×${repsStr} RIR${rir} (эквивалент ${eqStr} кг 3×${goalRepsStr} RIR${rir})`;
+      return `${w} кг 3×${repsStr} RIR${rir} (эквивалент ${eqStr} кг 3×${goalRepsStr} RIR2)`;
+    }
+
+    function formatFactLoadText(pt) {
+      if (!pt || !pt.hasFact) {
+        return { text: 'Ещё не выполнено', isEmpty: true };
+      }
+
+      const workW = toFiniteOrNull(pt.corrWeight) ?? toFiniteOrNull(pt.planWeight);
+      const wStr = workW !== null ? `${formatWeightShort(workW)} кг` : '— кг';
+
+      const sets = pt.factSets || [];
+      const setCount = sets.length > 0 ? sets.length : 3;
+      let repsDisplay = '—';
+      if (sets.length > 0) {
+        const allSame = sets.every(v => v === sets[0]);
+        repsDisplay = allSame
+          ? String(Math.round(sets[0]))
+          : sets.map(v => String(Math.round(v))).join('/');
+      }
+
+      const factRirStr = pt.factRir !== null && Number.isFinite(pt.factRir)
+        ? `RIR${formatRirShort(pt.factRir)}`
+        : 'RIR2';
+
+      const eqW = pt.factEqWeight !== null && Number.isFinite(pt.factEqWeight) ? pt.factEqWeight : null;
+      const goalRepsNum = pt.planReps !== null && Number.isFinite(pt.planReps)
+        ? Math.round(pt.planReps)
+        : (pt.corrReps !== null && Number.isFinite(pt.corrReps) ? Math.round(pt.corrReps) : null);
+      const goalRepsStr = goalRepsNum !== null ? String(goalRepsNum) : '—';
+
+      const basePart = `${wStr} ${setCount}×${repsDisplay} ${factRirStr}`;
+      if (eqW !== null) {
+        return {
+          text: `${basePart} (эквивалент ${formatWeightShort(eqW)} кг 3×${goalRepsStr} RIR2)`,
+          isEmpty: false
+        };
+      }
+
+      return { text: basePart, isEmpty: false };
     }
 
     function pointHasFactExecution(pt) {
@@ -1695,6 +1794,11 @@
 
     function findActivePointIndex(points) {
       if (!Array.isArray(points) || !points.length) return -1;
+      for (let i = points.length - 1; i >= 0; i--) {
+        if (points[i].hasFact && points[i].factEqWeight !== null && Number.isFinite(points[i].factEqWeight)) {
+          return i;
+        }
+      }
       for (let i = points.length - 1; i >= 0; i--) {
         if (points[i].hasCorrPlan && points[i].corrEqWeight !== null && Number.isFinite(points[i].corrEqWeight)) {
           return i;
@@ -1718,7 +1822,7 @@
       return list.map((pt, idx) => {
         const planWeight = toFiniteOrNull(pt.planWeight);
         const planReps = toFiniteOrNull(pt.planReps);
-        const targetRir = toFiniteOrNull(pt.targetRir);
+        const targetRir = toFiniteOrNull(pt.targetRir) ?? 2;
         const hasFact = pointHasFactExecution(pt);
 
         const withinCorrHorizon = idx <= maxAllowedCorrIdx;
@@ -1738,13 +1842,31 @@
             corrWeight,
             corrReps,
             planReps !== null ? planReps : corrReps,
-            rawCorrEq
+            rawCorrEq,
+            targetRir,
+            2
           );
           hasCorrPlan = corrEqWeight !== null && Number.isFinite(corrEqWeight);
         }
 
+        const factSets = getFactSetsArray(pt);
+        const factRir = toFiniteOrNull(pt.rir);
+        const factEqWeight = hasFact
+          ? calcFactEquivalentWeight({
+              ...pt,
+              planWeight,
+              planReps,
+              corrWeight: rawCorrWeight,
+              corrReps: rawCorrReps,
+              factSet1: pt.factSet1,
+              factSet2: pt.factSet2,
+              factSet3: pt.factSet3,
+              rir: factRir
+            })
+          : null;
+
         return {
-          date: formatDateToDDMMYYYY(pt.date),
+          date: formatDateToDDMMYYYY(pt.factDate || pt.date),
           planWeight,
           planReps,
           corrWeight,
@@ -1752,6 +1874,9 @@
           corrEqWeight,
           targetRir,
           hasFact,
+          factSets,
+          factRir,
+          factEqWeight,
           hasCorrPlan
         };
       });
@@ -1832,9 +1957,9 @@
                     <span class="series-dot series-dot-fact" aria-hidden="true"></span>
                     <span class="stat-label">Фактически выполненная нагрузка</span>
                   </div>
-                  <button type="button" class="help-btn" title="О блоке фактически выполненной нагрузки" onclick="openInfoModal('factLoad')">?</button>
+                  <button type="button" class="help-btn" title="Как рассчитывается фактическая нагрузка и эквивалент" onclick="openInfoModal('factLoad')">?</button>
                 </div>
-                <div id="statFactLoad_${idx}" class="stat-val stat-val-placeholder">Будет добавлено вместе с графиком факта</div>
+                <div id="statFactLoad_${idx}" class="stat-val">—</div>
               </div>
             </div>
           </div>
@@ -1874,8 +1999,8 @@
         hardEl.textContent = '—';
         corrEl.textContent = '—';
         if (factEl) {
-          factEl.textContent = 'Будет добавлено вместе с графиком факта';
-          factEl.className = 'stat-val stat-val-placeholder';
+          factEl.textContent = 'Ещё не выполнено';
+          factEl.className = 'stat-val stat-val-empty';
         }
         return;
       }
@@ -1885,8 +2010,9 @@
       hardEl.textContent = formatHardPlanText(pt);
       corrEl.textContent = formatCorrPlanText(pt);
       if (factEl) {
-        factEl.textContent = 'Будет добавлено вместе с графиком факта';
-        factEl.className = 'stat-val stat-val-placeholder';
+        const factInfo = formatFactLoadText(pt);
+        factEl.textContent = factInfo.text;
+        factEl.className = factInfo.isEmpty ? 'stat-val stat-val-empty' : 'stat-val';
       }
     }
 
@@ -1936,8 +2062,9 @@
 
       const allVals = [];
       points.forEach(p => {
-        if (p.planWeight !== null) allVals.push(p.planWeight);
-        if (p.corrEqWeight !== null) allVals.push(p.corrEqWeight);
+        if (p.planWeight !== null && Number.isFinite(p.planWeight)) allVals.push(p.planWeight);
+        if (p.corrEqWeight !== null && Number.isFinite(p.corrEqWeight)) allVals.push(p.corrEqWeight);
+        if (p.factEqWeight !== null && Number.isFinite(p.factEqWeight)) allVals.push(p.factEqWeight);
       });
 
       let minV = allVals.length ? Math.min(...allVals) : 0;
@@ -2043,7 +2170,7 @@
           const y = getY(val);
           ctx.fillStyle = i === inst.activeIndex ? '#ffffff' : color;
           ctx.beginPath();
-          ctx.arc(x, y, i === inst.activeIndex ? 4.2 : 2.4, 0, Math.PI * 2);
+          ctx.arc(x, y, i === inst.activeIndex ? 4.2 : 2.5, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -2051,6 +2178,7 @@
 
       drawSeriesByGetter(p => p.planWeight, '#38bdf8');
       drawSeriesByGetter(p => p.corrEqWeight, '#f59e0b');
+      drawSeriesByGetter(p => p.factEqWeight, '#22c55e');
 
       if (inst.activeIndex >= 0 && inst.activeIndex < count) {
         const ax = getX(inst.activeIndex);
@@ -2367,10 +2495,11 @@
           corrW !== null ? corrW : planW,
           corrReps !== null ? corrReps : planReps,
           planReps !== null ? planReps : corrReps,
-          rawCorrEq
+          rawCorrEq,
+          targetRir
         );
 
-        const taskText = `${formatWeightShort(targetWeight)} кг 3×${targetReps !== null ? Math.round(targetReps) : '—'} RIR${targetRir}`;
+        const taskText = `${formatWeightShort(targetWeight)} кг 3×${targetReps !== null ? Math.round(targetReps) : '—'} RIR${formatRirShort(targetRir)}`;
         const eqText = eqLevel !== null ? `${formatWeightShort(eqLevel)} кг` : '—';
 
         return `
