@@ -3022,6 +3022,7 @@
         }
 
         currentWorkout.factDate = targetDate;
+        currentWorkout.originalFactDate = targetDate;
         currentWorkout.isHistoryReadonly = true;
         renderWorkout(currentWorkout, { preserveDateInput: targetDate, keepCalOpen: calOpen });
         if (fullscreenState && fullscreenState.mode === 'workout') {
@@ -3443,11 +3444,15 @@
 
       try {
         const isEditingExisting = Boolean(currentWorkout.isEditingHistory);
+        const origFactDate = formatDateToDDMMYYYY(
+          currentWorkout.originalFactDate || currentWorkout.factDate || factDate
+        );
         const updates = currentWorkout.exercises.map((ex, idx) => ({
-          rowIndex: ex.rowIndex,
+          rowIndex: isEditingExisting ? '' : ex.rowIndex,
           exercise: ex.exercise,
           split: currentWorkout.split,
           factDate: factDate,
+          originalFactDate: origFactDate,
           isUpdate: isEditingExisting,
           factSet1: document.getElementById('s1_' + idx).value,
           factSet2: document.getElementById('s2_' + idx).value,
@@ -3472,6 +3477,9 @@
           throw new Error(data.error || 'Ошибка сохранения');
         }
 
+        if (updates.length > 0 && Number(data.savedCount || 0) === 0) {
+          throw new Error('Строки тренировки не найдены на листе «Тренировки» для обновления');
+        }
         const savedDateDisplay = formatDateToDDMMYYYY(data.factDate || factDate);
         closeFullscreenExercise();
         currentWorkout = null;
