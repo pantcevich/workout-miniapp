@@ -1434,7 +1434,7 @@
   <header id="stickyTopShell" class="sticky-top-shell">
     <div class="sticky-top-inner">
       <div class="top-tabs" role="tablist" aria-label="Разделы приложения">
-        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v28</span>
+        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v29</span>
         <button
           id="tabAnalytics"
           type="button"
@@ -2879,7 +2879,6 @@
 
       analyticsData.exercises.forEach(exBlock => {
         const pts = Array.isArray(exBlock.points) ? exBlock.points : [];
-        // Prefer point matching factDate or date with actual fact execution
         const matchingPts = pts.filter(pt => {
           const pFact = pt.factDate ? formatDateToDDMMYYYY(pt.factDate) : '';
           const pDate = pt.date ? formatDateToDDMMYYYY(pt.date) : '';
