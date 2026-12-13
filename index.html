@@ -1444,6 +1444,43 @@
       flex: 0 0 auto;
     }
 
+        .confirm-modal-footer {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .confirm-btn-back {
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .confirm-btn-back:hover {
+      background: #334155;
+    }
+
+    .confirm-btn-save {
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(59, 130, 246, 0.55);
+      background: var(--accent);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .confirm-btn-save:hover {
+      background: var(--accent-hover);
+    }
+
     .incomplete-actions {
       display: flex;
       flex-direction: column;
@@ -1553,7 +1590,7 @@
   <header id="stickyTopShell" class="sticky-top-shell">
     <div class="sticky-top-inner">
       <div class="top-tabs" role="tablist" aria-label="Разделы приложения">
-        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v33</span>
+        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v34</span>
         <button
           id="tabAnalytics"
           type="button"
@@ -1630,20 +1667,31 @@
     <div class="incomplete-modal" role="dialog" aria-modal="true" aria-labelledby="incompleteModalTitle">
       <h3 id="incompleteModalTitle" class="incomplete-modal-title">Найдена тренировка без заполненных подходов</h3>
       <p id="incompleteModalDesc" class="incomplete-modal-desc"></p>
-      <div id="incompletePreviewList" class="incomplete-preview-list"></div>
       <div class="incomplete-actions">
         <button type="button" id="btnIncompleteSkip" class="choice-btn choice-btn-skip" onclick="resolveIncompleteWorkout('skip')">
           1. Пропустить тренировку (записать 0 в подходах и RIR)
           <span class="incomplete-subnote">Запишет 0 во всех подходах и RIR для сохранения последовательности плана</span>
         </button>
-        <button type="button" id="btnIncompletePlan" class="choice-btn choice-btn-plan" onclick="resolveIncompleteWorkout('plan')">
+        <button type="button" id="btnIncompletePlan" class="choice-btn choice-btn-plan" onclick="openPlanConfirmModal()">
           2. Заполнить значениями по скорректированному плану
-          <span class="incomplete-subnote">Подставит плановые/скорректированные повторения и RIR = 2</span>
+          <span class="incomplete-subnote">Количество повторений в подходах будет установлено согласно скорректированному плану</span>
         </button>
         <button type="button" id="btnIncompleteActual" class="choice-btn choice-btn-actual" onclick="resolveIncompleteWorkout('actual')">
           3. Вписать фактически выполненные подходы
           <span class="incomplete-subnote">Откроет форму этой тренировки с указанной факт датой для ручного ввода</span>
         </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="planConfirmModalBackdrop" class="info-modal-backdrop" onclick="handlePlanConfirmBackdropClick(event)">
+    <div class="incomplete-modal" role="dialog" aria-modal="true" aria-labelledby="planConfirmModalTitle">
+      <h3 id="planConfirmModalTitle" class="incomplete-modal-title">Значения по скорректированному плану</h3>
+      <p id="planConfirmModalDesc" class="incomplete-modal-desc"></p>
+      <div id="planConfirmPreviewList" class="incomplete-preview-list"></div>
+      <div class="confirm-modal-footer">
+        <button type="button" class="confirm-btn-back" onclick="backFromPlanConfirmModal()">Назад</button>
+        <button type="button" class="confirm-btn-save" onclick="resolveIncompleteWorkout('plan')">Записать</button>
       </div>
     </div>
   </div>
@@ -1769,48 +1817,62 @@
       pendingIncompleteWorkout = inc;
 
       const descEl = document.getElementById('incompleteModalDesc');
-      const listEl = document.getElementById('incompletePreviewList');
-      const planSubEl = document.querySelector('#btnIncompletePlan .incomplete-subnote');
       const backdrop = document.getElementById('incompleteModalBackdrop');
       if (!descEl || !backdrop) return;
 
       const fDate = formatDateToDDMMYYYY(inc.factDate);
       const pDate = inc.planDate ? formatDateToDDMMYYYY(inc.planDate) : '—';
-      descEl.textContent = `Для тренировки «${inc.split}» (факт дата: ${fDate}, план: ${pDate}) указана дата, но не заполнены подходы (${inc.exercises.length} упр.). Будут записаны следующие значения по варианту 2:`;
-
-      const summaryParts = [];
-      if (listEl) {
-        listEl.innerHTML = inc.exercises.map((ex, idx) => {
-          const pv = getExercisePlanValuesForIncomplete(ex);
-          summaryParts.push(`${pv.repsVal}×3 (RIR ${pv.rirVal})`);
-          return `
-            <div class="incomplete-preview-row">
-              <span class="incomplete-preview-ex">${idx + 1}. ${escapeHtml(ex.exercise)}</span>
-              <span class="incomplete-preview-vals">${escapeHtml(pv.wText)} · подходы: ${pv.repsVal}, ${pv.repsVal}, ${pv.repsVal} · RIR ${pv.rirVal}</span>
-            </div>
-          `;
-        }).join('');
-      }
-
-      if (planSubEl) {
-        const uniqueSummary = Array.from(new Set(inc.exercises.map(ex => {
-          const pv = getExercisePlanValuesForIncomplete(ex);
-          return `${pv.repsVal}, ${pv.repsVal}, ${pv.repsVal} (RIR ${pv.rirVal})`;
-        })));
-        planSubEl.textContent = uniqueSummary.length === 1
-          ? `Запишет во всех упражнениях: ${uniqueSummary[0]}`
-          : `Запишет по каждому упражнению: ${uniqueSummary.join(' / ')}`;
-      }
-
+      descEl.textContent = `Для тренировки «${inc.split}» (факт дата: ${fDate}, план: ${pDate}) указана дата, но не заполнены подходы (${inc.exercises.length} упр.). Выберите, как обработать запись:`;
       backdrop.classList.add('open');
+    }
+
+    function openPlanConfirmModal() {
+      const inc = pendingIncompleteWorkout;
+      if (!inc || !Array.isArray(inc.exercises) || !inc.exercises.length) return;
+
+      const incBackdrop = document.getElementById('incompleteModalBackdrop');
+      const confirmBackdrop = document.getElementById('planConfirmModalBackdrop');
+      const descEl = document.getElementById('planConfirmModalDesc');
+      const listEl = document.getElementById('planConfirmPreviewList');
+      if (!confirmBackdrop || !descEl || !listEl) return;
+
+      const fDate = formatDateToDDMMYYYY(inc.factDate);
+      descEl.textContent = `Будут записаны значения для «${inc.split}» (факт дата: ${fDate}):`;
+      listEl.innerHTML = inc.exercises.map((ex, idx) => {
+        const pv = getExercisePlanValuesForIncomplete(ex);
+        return `
+          <div class="incomplete-preview-row">
+            <span class="incomplete-preview-ex">${idx + 1}. ${escapeHtml(ex.exercise)}</span>
+            <span class="incomplete-preview-vals">${escapeHtml(pv.wText)} · подходы: ${pv.repsVal}, ${pv.repsVal}, ${pv.repsVal} · RIR ${pv.rirVal}</span>
+          </div>
+        `;
+      }).join('');
+
+      if (incBackdrop) incBackdrop.classList.remove('open');
+      confirmBackdrop.classList.add('open');
+    }
+
+    function backFromPlanConfirmModal() {
+      const confirmBackdrop = document.getElementById('planConfirmModalBackdrop');
+      const incBackdrop = document.getElementById('incompleteModalBackdrop');
+      if (confirmBackdrop) confirmBackdrop.classList.remove('open');
+      if (incBackdrop && pendingIncompleteWorkout) incBackdrop.classList.add('open');
+    }
+
+    function handlePlanConfirmBackdropClick(e) {
+      if (e.target && e.target.id === 'planConfirmModalBackdrop') {
+        backFromPlanConfirmModal();
+      }
     }
 
     function closeIncompleteWorkoutModal(markDismissed = false) {
       if (markDismissed && pendingIncompleteWorkout) {
         dismissedIncompleteKey = getIncompleteKey(pendingIncompleteWorkout);
       }
-      const backdrop = document.getElementById('incompleteModalBackdrop');
-      if (backdrop) backdrop.classList.remove('open');
+      const incBackdrop = document.getElementById('incompleteModalBackdrop');
+      const confirmBackdrop = document.getElementById('planConfirmModalBackdrop');
+      if (incBackdrop) incBackdrop.classList.remove('open');
+      if (confirmBackdrop) confirmBackdrop.classList.remove('open');
     }
 
     function handleIncompleteBackdropClick(e) {
