@@ -1060,6 +1060,47 @@
         min-width: 0;
         padding-left: 0;
       }
+
+      .chart-card:not(.fullscreen-overlay .chart-card) .chart-body-split {
+        display: flex;
+        align-items: stretch;
+        gap: 10px;
+        margin-top: 6px;
+      }
+
+      .chart-card:not(.fullscreen-overlay .chart-card) .chart-wrap {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .chart-card:not(.fullscreen-overlay .chart-card) .chart-canvas {
+        flex: 1 1 auto;
+        height: 100%;
+        min-height: 185px;
+      }
+
+      .chart-card:not(.fullscreen-overlay .chart-card) .plan-compare-grid {
+        flex: 0 0 clamp(225px, 33vw, 330px);
+        width: clamp(225px, 33vw, 330px);
+        margin-top: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 6px;
+      }
+
+      .chart-card:not(.fullscreen-overlay .chart-card) .stat-box {
+        padding: 7px 10px;
+        border-radius: 10px;
+      }
+
+      .chart-card:not(.fullscreen-overlay .chart-card) .stat-val {
+        font-size: 12.5px;
+        margin-top: 2px;
+        line-height: 1.3;
+      }
     }
 
     /* Полноэкранный режим без верхней полосы, с ограничением пропорций 9:16 / 16:9 */
@@ -2253,11 +2294,12 @@
               >${EXPAND_SVG}</button>
             </div>
 
-            <div class="chart-wrap">
-              <canvas id="progressCanvas_${idx}" class="chart-canvas"></canvas>
-            </div>
+            <div class="chart-body-split">
+              <div class="chart-wrap">
+                <canvas id="progressCanvas_${idx}" class="chart-canvas"></canvas>
+              </div>
 
-            <div class="plan-compare-grid">
+              <div class="plan-compare-grid">
               <div class="stat-box">
                 <div class="stat-header">
                   <div class="stat-title-group">
@@ -2287,6 +2329,7 @@
                   <button type="button" class="help-btn" title="Как рассчитывается фактическая нагрузка и эквивалент" onclick="openInfoModal('factLoad')">?</button>
                 </div>
                 <div id="statFactLoad_${idx}" class="stat-val">—</div>
+              </div>
               </div>
             </div>
           </div>
@@ -2353,11 +2396,15 @@
 
       const width = Math.max(220, Math.floor(rect.width || (wrapRect ? wrapRect.width - 12 : 300)));
       let height = inst.height || 210;
-      if (inst.fitContainer && wrap) {
+      if (wrap) {
         const style = window.getComputedStyle(wrap);
         const padV = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0) + 2;
-        const availH = Math.floor((wrap.clientHeight || rect.height || 180) - padV);
-        height = Math.max(85, availH);
+        if (inst.fitContainer) {
+          const availH = Math.floor((wrap.clientHeight || rect.height || 180) - padV);
+          height = Math.max(85, availH);
+        } else if (isLandscapeViewport() && wrap.clientHeight > 140) {
+          height = Math.max(185, Math.floor(wrap.clientHeight - padV));
+        }
       }
 
       const dpr = window.devicePixelRatio || 1;
