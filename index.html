@@ -81,13 +81,28 @@
 
     .top-tabs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: auto 1fr 1fr;
+      align-items: center;
       gap: 4px;
       padding: 2px;
       margin-bottom: 0;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
+    }
+
+    .app-version-badge {
+      padding: 4px 8px;
+      font-size: 11px;
+      line-height: 1.15;
+      font-weight: 700;
+      color: var(--muted);
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      user-select: none;
     }
 
     .tab-btn {
@@ -278,6 +293,35 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
+    }
+
+    .workout-meta-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+    }
+
+    .edit-workout-btn {
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.38);
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .edit-workout-btn:hover {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: rgba(245, 158, 11, 0.55);
+    }
+
+    .edit-workout-btn:active {
+      background: rgba(245, 158, 11, 0.32);
     }
 
     .workout-title {
@@ -1390,6 +1434,7 @@
   <header id="stickyTopShell" class="sticky-top-shell">
     <div class="sticky-top-inner">
       <div class="top-tabs" role="tablist" aria-label="Разделы приложения">
+        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v27</span>
         <button
           id="tabAnalytics"
           type="button"
@@ -3261,9 +3306,15 @@
         <div class="workout-meta">
           <div>
             <div class="workout-title">${escapeHtml(workout.split)}</div>
-            <div class="workout-sub">План: ${escapeHtml(formattedPlanDate)}${isHistoryReadonly ? ' · Архив' : ''}</div>
+            <div class="workout-sub">План: ${escapeHtml(formattedPlanDate)}${isHistoryReadonly ? ' · Архив' : (workout.isEditingHistory ? ' · Редактирование записи' : '')}</div>
           </div>
-          <div class="badge">${workout.exercises.length} упр.</div>
+          <div class="workout-meta-right">
+            ${isHistoryReadonly
+              ? `<button type="button" id="btnEditWorkout" class="edit-workout-btn" onclick="enableWorkoutEditing()">изменить тренировку</button>`
+              : ''
+            }
+            <div class="badge">${workout.exercises.length} упр.</div>
+          </div>
         </div>
 
         <div id="dateCard" class="date-card">
@@ -3356,6 +3407,20 @@
       if (fsRirEl && fsRirEl.value === '') fsRirEl.value = '2';
     }
 
+    function enableWorkoutEditing() {
+      if (!currentWorkout) return;
+      currentWorkout.isHistoryReadonly = false;
+      currentWorkout.isEditingHistory = true;
+      renderWorkout(currentWorkout, {
+        preserveDateInput: formatDateToDDMMYYYY(currentWorkout.factDate || getTodayDDMMYYYY()),
+        keepCalOpen: calOpen
+      });
+      if (fullscreenState && fullscreenState.mode === 'workout') {
+        openFullscreenWorkoutExercise(fullscreenState.idx);
+      }
+      setStatus(`Режим редактирования тренировки за ${formatDateToDDMMYYYY(currentWorkout.factDate)} разблокирован`, 'ok');
+    }
+
     async function saveWorkout() {
       if (!currentWorkout || currentWorkout.isHistoryReadonly) return;
 
@@ -3378,9 +3443,13 @@
       setStatus('Сохраняю фактические данные в таблицу...');
 
       try {
+        const isEditingExisting = Boolean(currentWorkout.isEditingHistory);
         const updates = currentWorkout.exercises.map((ex, idx) => ({
           rowIndex: ex.rowIndex,
+          exercise: ex.exercise,
+          split: currentWorkout.split,
           factDate: factDate,
+          isUpdate: isEditingExisting,
           factSet1: document.getElementById('s1_' + idx).value,
           factSet2: document.getElementById('s2_' + idx).value,
           factSet3: document.getElementById('s3_' + idx).value,
@@ -3394,6 +3463,7 @@
             action: 'saveWorkout',
             token: API_TOKEN,
             factDate: factDate,
+            isUpdate: isEditingExisting,
             updates: updates
           })
         });
