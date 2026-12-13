@@ -2,7 +2,14 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Тренировки" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Cpath d='M116 256h280M152 196v120M360 196v120M116 220v72M396 220v72' stroke='%2338bdf8' stroke-width='32' stroke-linecap='round'/%3E%3C/svg%3E" />
   <title>Тренировка сегодня</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
@@ -17,6 +24,10 @@
       --success: #22c55e;
       --danger: #ef4444;
       --border: #334155;
+      --line-plan: #38bdf8;
+      --line-corr: #f59e0b;
+      --fs-avail-w: 100vw;
+      --fs-avail-h: 100dvh;
     }
 
     * {
@@ -26,17 +37,73 @@
 
     body {
       margin: 0;
-      padding: 14px;
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.4;
+      overflow-x: hidden;
+    }
+
+    body.modal-open {
+      overflow: hidden;
     }
 
     .container {
       max-width: 520px;
       margin: 0 auto;
       padding-bottom: 32px;
+    }
+
+    .top-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      margin-bottom: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+
+    .tab-btn {
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+      background: transparent;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .views-viewport {
+      overflow: hidden;
+      width: 100%;
+    }
+
+    .views-track {
+      display: flex;
+      width: 200%;
+      transform: translateX(0%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      touch-action: pan-y;
+    }
+
+    .views-track.show-analytics {
+      transform: translateX(-50%);
+    }
+
+    .view-panel {
+      width: 50%;
+      flex: 0 0 50%;
+      min-width: 0;
     }
 
     .hero-btn {
@@ -124,6 +191,222 @@
       white-space: nowrap;
     }
 
+    .date-card {
+      margin-top: 12px;
+      padding: 12px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      position: relative;
+    }
+
+    .date-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .date-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+
+    .date-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .date-input-wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+
+    .date-input {
+      width: 100%;
+      padding: 10px 42px 10px 12px;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .date-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .date-input.invalid {
+      border-color: var(--danger);
+    }
+
+    .cal-trigger {
+      position: absolute;
+      right: 6px;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: #e2e8f0;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .cal-trigger:active {
+      background: #334155;
+    }
+
+    .calendar-popover {
+      display: none;
+      margin-top: 10px;
+      padding: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .calendar-popover.open {
+      display: block;
+    }
+
+    .cal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .cal-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      text-transform: capitalize;
+    }
+
+    .cal-nav-group {
+      display: flex;
+      gap: 4px;
+    }
+
+    .cal-nav-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cal-nav-btn:active {
+      background: var(--card-2);
+    }
+
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 2px;
+      margin-bottom: 4px;
+      text-align: center;
+    }
+
+    .cal-weekday {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 4px 0;
+    }
+
+    .cal-days {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+    }
+
+    .cal-day {
+      height: 36px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cal-day:hover {
+      background: var(--card);
+    }
+
+    .cal-day.other-month {
+      color: #64748b;
+    }
+
+    .cal-day.is-today {
+      border-color: rgba(59, 130, 246, 0.55);
+      color: #93c5fd;
+      font-weight: 700;
+    }
+
+    .cal-day.is-selected {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      border-color: var(--accent);
+    }
+
+    .cal-footer {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .cal-link-btn {
+      background: none;
+      border: none;
+      color: #60a5fa;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+    }
+
+    .cal-link-btn:hover {
+      background: rgba(59, 130, 246, 0.12);
+    }
+
+    .date-hint {
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
     .ex-card {
       margin-top: 12px;
       padding: 14px;
@@ -136,13 +419,58 @@
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 10px;
+      gap: 8px;
       margin-bottom: 10px;
     }
 
     .ex-name {
       font-size: 16px;
       font-weight: 700;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .ex-header-right {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      flex: 0 0 auto;
+    }
+
+    .expand-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: #e2e8f0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex: 0 0 auto;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .expand-btn:hover {
+      background: #334155;
+      border-color: #475569;
+      color: #fff;
+    }
+
+    .expand-btn:active {
+      transform: scale(0.96);
+    }
+
+    .expand-btn svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
     .plan-pill {
@@ -154,13 +482,13 @@
       font-weight: 600;
       color: #e2e8f0;
       text-align: right;
-      white-space: nowrap;
     }
 
     .plan-sub {
       font-size: 11px;
       color: var(--muted);
       font-weight: 400;
+      margin-top: 2px;
     }
 
     .inputs-grid {
@@ -210,6 +538,10 @@
       cursor: pointer;
     }
 
+    .mini-btn:active {
+      background: #334155;
+    }
+
     .save-btn {
       margin-top: 16px;
       width: 100%;
@@ -227,22 +559,587 @@
       opacity: 0.5;
       cursor: not-allowed;
     }
+
+    .analytics-filter-card {
+      padding: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 12px;
+    }
+
+    .analytics-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .analytics-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .select-field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .select-field select {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .select-field select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .chart-card {
+      padding: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 12px;
+    }
+
+    .chart-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .chart-card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 8px 0 8px;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+    }
+
+    .chart-canvas {
+      width: 100%;
+      height: 210px;
+      display: block;
+      touch-action: none;
+    }
+
+    .chart-date-bar {
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    .plan-compare-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .stat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .help-btn {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: #93c5fd;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex: 0 0 auto;
+    }
+
+    .help-btn:hover {
+      background: #334155;
+      color: #fff;
+    }
+
+    .stat-val {
+      font-size: 13px;
+      font-weight: 700;
+      margin-top: 3px;
+      color: var(--text);
+    }
+
+    /* Полноэкранный режим с ограничением пропорций (не больше 9:16 в портрете и 16:9 в альбоме) */
+    .fullscreen-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      max-height: 100dvh;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      background: var(--bg);
+      z-index: 950;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .fullscreen-overlay.open {
+      display: flex;
+    }
+
+    .fs-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      flex: 0 0 auto;
+    }
+
+    .fs-topbar-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .fs-close-btn {
+      padding: 6px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex: 0 0 auto;
+    }
+
+    .fs-close-btn:active {
+      background: #334155;
+    }
+
+    .fs-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* Контейнер с жёстким ограничением пропорций: не длиннее 9:16 и не шире 16:9 */
+    .fs-inner {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* Портретная ориентация: не выше чем 16/9 от ширины, не шире чем 9/16 от высоты */
+    @media (orientation: portrait) {
+      .fs-inner {
+        max-width: min(100%, calc(var(--fs-avail-h) * 9 / 16));
+        max-height: min(100%, calc(var(--fs-avail-w) * 16 / 9));
+      }
+    }
+
+    /* Альбомная ориентация (и широкий экран): не шире чем 16/9 от высоты, не выше чем 9/16 от ширины */
+    @media (orientation: landscape) {
+      .fs-inner {
+        max-width: min(100%, calc(var(--fs-avail-h) * 16 / 9));
+        max-height: min(100%, calc(var(--fs-avail-w) * 9 / 16));
+      }
+    }
+
+    .fullscreen-overlay.fs-mode-workout .ex-card {
+      width: 100%;
+      margin-top: 0;
+      padding: 16px 14px;
+      border-radius: 16px;
+      border-color: #475569;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      max-height: 100%;
+      overflow-y: auto;
+    }
+
+    .fullscreen-overlay.fs-mode-workout .ex-name {
+      font-size: 19px;
+      line-height: 1.25;
+    }
+
+    .fullscreen-overlay.fs-mode-workout .plan-pill {
+      font-size: 14px;
+      padding: 6px 10px;
+    }
+
+    .fullscreen-overlay.fs-mode-workout .plan-sub {
+      font-size: 11px;
+    }
+
+    .fullscreen-overlay.fs-mode-workout .inputs-grid {
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .fullscreen-overlay.fs-mode-workout .field label {
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+
+    .fullscreen-overlay.fs-mode-workout .field input {
+      padding: 14px 6px;
+      font-size: 20px;
+      border-radius: 12px;
+    }
+
+    .fullscreen-overlay.fs-mode-workout .card-actions {
+      margin-top: 14px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .fullscreen-overlay.fs-mode-workout .mini-btn {
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* Полноэкранный график заполняет рамку .fs-inner с заданным соотношением сторон */
+    .fullscreen-overlay.fs-mode-analytics .chart-card {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: 14px;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .fullscreen-overlay.fs-mode-analytics .chart-card-head {
+      flex: 0 0 auto;
+      margin-bottom: 2px;
+    }
+
+    .fullscreen-overlay.fs-mode-analytics .chart-card-title {
+      font-size: 15px;
+    }
+
+    .fullscreen-overlay.fs-mode-analytics .legend-row {
+      flex: 0 0 auto;
+      margin: 4px 0 6px;
+      gap: 10px;
+      font-size: 11px;
+    }
+
+    .fullscreen-overlay.fs-mode-analytics .chart-wrap {
+      flex: 1 1 auto;
+      min-height: 100px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .fullscreen-overlay.fs-mode-analytics .chart-canvas {
+      flex: 1 1 auto;
+      width: 100%;
+      height: 100%;
+      min-height: 90px;
+    }
+
+    .fullscreen-overlay.fs-mode-analytics .chart-date-bar {
+      flex: 0 0 auto;
+      margin-top: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .fullscreen-overlay.fs-mode-analytics .plan-compare-grid {
+      flex: 0 0 auto;
+      margin-top: 6px;
+      gap: 6px;
+    }
+
+    .fullscreen-overlay.fs-mode-analytics .stat-box {
+      padding: 6px 9px;
+    }
+
+    .fullscreen-overlay.fs-mode-analytics .stat-val {
+      font-size: 12px;
+      margin-top: 2px;
+    }
+
+    @media (max-height: 520px) {
+      .fs-topbar {
+        padding: 6px 10px;
+      }
+
+      .fs-body {
+        padding: 6px 8px;
+      }
+
+      .fullscreen-overlay.fs-mode-analytics .chart-card {
+        padding: 8px 10px;
+      }
+
+      .fullscreen-overlay.fs-mode-analytics .legend-row {
+        margin: 2px 0 4px;
+        font-size: 10px;
+      }
+
+      .fullscreen-overlay.fs-mode-analytics .chart-date-bar {
+        margin-top: 4px;
+        padding: 4px 8px;
+        font-size: 11px;
+      }
+
+      .fullscreen-overlay.fs-mode-analytics .plan-compare-grid {
+        grid-template-columns: 1fr 1fr;
+        margin-top: 4px;
+        gap: 6px;
+      }
+
+      .fullscreen-overlay.fs-mode-analytics .stat-box {
+        padding: 4px 8px;
+      }
+
+      .fullscreen-overlay.fs-mode-analytics .stat-label {
+        font-size: 10px;
+      }
+
+      .fullscreen-overlay.fs-mode-analytics .stat-val {
+        font-size: 11px;
+      }
+    }
+
+    .info-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1100;
+    }
+
+    .info-modal-backdrop.open {
+      display: flex;
+    }
+
+    .info-modal {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+    }
+
+    .info-modal-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0 0 8px;
+      color: var(--text);
+    }
+
+    .info-modal-body {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+
+    .info-modal-body p {
+      margin: 0 0 8px;
+    }
+
+    .info-modal-body p:last-child {
+      margin-bottom: 0;
+    }
+
+    .info-modal-footer {
+      margin-top: 12px;
+      display: flex;
+      justify-content: flex-end;
+    }
   </style>
 </head>
 <body>
   <div class="container">
-    <button id="btnToday" class="hero-btn" onclick="loadTodayWorkout()">
-      Тренировка сегодня
-    </button>
+    <div class="top-tabs" role="tablist" aria-label="Разделы приложения">
+      <button
+        id="tabWorkout"
+        type="button"
+        class="tab-btn active"
+        role="tab"
+        aria-selected="true"
+        onclick="switchTab('workout')"
+      >Тренировка</button>
+      <button
+        id="tabAnalytics"
+        type="button"
+        class="tab-btn"
+        role="tab"
+        aria-selected="false"
+        onclick="switchTab('analytics')"
+      >Аналитика</button>
+    </div>
 
     <div id="statusBox" class="status-box"></div>
-    <div id="workoutArea"></div>
+
+    <div id="viewsViewport" class="views-viewport">
+      <div id="viewsTrack" class="views-track">
+        <section id="panelWorkout" class="view-panel" role="tabpanel" aria-labelledby="tabWorkout">
+          <button id="btnToday" class="hero-btn" onclick="loadTodayWorkout()">
+            Тренировка сегодня
+          </button>
+
+          <div id="workoutArea"></div>
+        </section>
+
+        <section id="panelAnalytics" class="view-panel" role="tabpanel" aria-labelledby="tabAnalytics">
+          <div class="analytics-filter-card">
+            <div class="analytics-top">
+              <h2 class="analytics-title">Графики прогрессии</h2>
+              <button id="btnRefreshAnalytics" type="button" class="mini-btn" onclick="loadAnalytics(true)">
+                Обновить
+              </button>
+            </div>
+
+            <div class="select-field">
+              <label for="splitSelect">Тренировка</label>
+              <select id="splitSelect" onchange="onSplitChange()">
+                <option value="Тренировка А">Тренировка А</option>
+                <option value="Тренировка Б">Тренировка Б</option>
+                <option value="Тренировка В">Тренировка В</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="analyticsChartsArea"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Полноэкранный оверлей для выбранного упражнения -->
+  <div id="fullscreenOverlay" class="fullscreen-overlay" role="dialog" aria-modal="true" aria-labelledby="fsTopbarTitle">
+    <div class="fs-topbar">
+      <div id="fsTopbarTitle" class="fs-topbar-title">Полноэкранный режим</div>
+      <button type="button" class="fs-close-btn" onclick="closeFullscreenExercise()">
+        <span>✕</span>
+        <span>Свернуть</span>
+      </button>
+    </div>
+    <div id="fsBody" class="fs-body">
+      <div id="fsContent" class="fs-inner"></div>
+    </div>
+  </div>
+
+  <div id="infoModalBackdrop" class="info-modal-backdrop" onclick="handleBackdropClick(event)">
+    <div class="info-modal" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
+      <h3 id="infoModalTitle" class="info-modal-title"></h3>
+      <div id="infoModalBody" class="info-modal-body"></div>
+      <div class="info-modal-footer">
+        <button type="button" class="mini-btn" onclick="closeInfoModal()">Понятно</button>
+      </div>
+    </div>
   </div>
 
   <script>
-    // ПОДСТАВЬТЕ ВАШ URL И СЕКРЕТНЫЙ ТОКЕН ИЗ WORKOUTAPI.GS
-    const API_URL = 'https://script.google.com/macros/s/AKfycbwSsrMRVCSaBqPmMZKf-1sYnRSbuSoOvC4t4tc_pQpH5BCeebT2xoUyiW-8KWmKdAzX/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxHKK3r1AJujzcDUTDWGQ5uGIzZbHip_6HHJsg8iQLjyO4v-qOgBAnoZYg8vRvlSPAr/exec';
     const API_TOKEN = 'hb19807098blr';
+
+    /* Регистрация Service Worker для работы в режиме PWA (standalone) */
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
 
     const tg = window.Telegram && window.Telegram.WebApp;
     if (tg) {
@@ -250,12 +1147,1106 @@
       tg.expand();
     }
 
+    const MONTHS_RU = [
+      'январь', 'февраль', 'март', 'апрель', 'май', 'июнь',
+      'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'
+    ];
+    const WEEKDAYS_MON = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    const ALLOWED_SPLITS = ['Тренировка А', 'Тренировка Б', 'Тренировка В'];
+
+    const EXPAND_SVG = `
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <polyline points="15 3 21 3 21 9"></polyline>
+        <polyline points="9 21 3 21 3 15"></polyline>
+        <line x1="21" y1="3" x2="14" y2="10"></line>
+        <line x1="3" y1="21" x2="10" y2="14"></line>
+      </svg>
+    `;
+
+    const PARAM_HELP = {
+      hardPlan: {
+        title: 'Жёсткий план (целевой уровень)',
+        paragraphs: [
+          'Показывает базовое плановое задание по стратегии на год (вес, 3 подхода по целевому числу повторений и целевой запас до отказа RIR2).',
+          'На графике синяя линия задаёт этот целевой уровень тренировонности, к которому выстраивается годовая прогрессия.'
+        ]
+      },
+      corrPlan: {
+        title: 'Корр. план и планируемый уровень тренировонности',
+        paragraphs: [
+          'Сначала указано фактическое задание на выбранную тренировку с учётом автокоррекции (рабочий вес, число подходов и повторений при RIR2).',
+          'В скобках указан приведённый эквивалент при целевом числе повторений и RIR2 — это планируемый уровень тренировонности на эту тренировку, который отображается оранжевой линией на графике.',
+          'Скорректированный план рассчитывается только до следующей по очереди тренировки включительно, пока предыдущая тренировка не выполнена фактически.'
+        ]
+      }
+    };
+
+    let activeTab = 'workout';
     let currentWorkout = null;
+    let calViewYear = new Date().getFullYear();
+    let calViewMonth = new Date().getMonth();
+    let calOpen = false;
+
+    let analyticsData = null;
+    let analyticsLoading = false;
+    let chartInstances = [];
+
+    let fullscreenState = null;
+
+    /* Вычисление точных доступных размеров рабочей области полноэкранного оверлея для соблюдения 9:16 / 16:9 */
+    function updateFullscreenBounds() {
+      const fsBody = document.getElementById('fsBody');
+      if (!fsBody) return;
+      const rect = fsBody.getBoundingClientRect();
+      const style = window.getComputedStyle(fsBody);
+      const padH = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+      const padV = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+      const availW = Math.max(200, Math.floor((rect.width || window.innerWidth) - padH));
+      const availH = Math.max(200, Math.floor((rect.height || window.innerHeight) - padV));
+      document.documentElement.style.setProperty('--fs-avail-w', `${availW}px`);
+      document.documentElement.style.setProperty('--fs-avail-h', `${availH}px`);
+    }
+
+    function openInfoModal(key) {
+      const info = PARAM_HELP[key];
+      if (!info) return;
+      const titleEl = document.getElementById('infoModalTitle');
+      const bodyEl = document.getElementById('infoModalBody');
+      const backdrop = document.getElementById('infoModalBackdrop');
+      if (!titleEl || !bodyEl || !backdrop) return;
+
+      titleEl.textContent = info.title;
+      bodyEl.innerHTML = info.paragraphs.map(p => `<p>${escapeHtml(p)}</p>`).join('');
+      backdrop.classList.add('open');
+    }
+
+    function closeInfoModal() {
+      const backdrop = document.getElementById('infoModalBackdrop');
+      if (backdrop) backdrop.classList.remove('open');
+    }
+
+    function handleBackdropClick(e) {
+      if (e.target && e.target.id === 'infoModalBackdrop') {
+        closeInfoModal();
+      }
+    }
+
+    function syncWorkoutInputs(fromPrefix, toPrefix, idx) {
+      ['s1_', 's2_', 's3_', 'rir_'].forEach(p => {
+        const src = document.getElementById(`${fromPrefix}${p}${idx}`);
+        const dst = document.getElementById(`${toPrefix}${p}${idx}`);
+        if (src && dst && dst.value !== src.value) {
+          dst.value = src.value;
+        }
+      });
+    }
+
+    function openFullscreenWorkoutExercise(idx) {
+      if (!currentWorkout || !currentWorkout.exercises || !currentWorkout.exercises[idx]) return;
+      const ex = currentWorkout.exercises[idx];
+
+      syncWorkoutInputs('', 'fs_', idx);
+
+      const overlay = document.getElementById('fullscreenOverlay');
+      const titleEl = document.getElementById('fsTopbarTitle');
+      const bodyEl = document.getElementById('fsContent');
+      if (!overlay || !titleEl || !bodyEl) return;
+
+      const planW = toFiniteOrNull(ex.planWeight);
+      const planReps = toFiniteOrNull(ex.planReps);
+      const corrW = toFiniteOrNull(ex.corrWeight);
+      const corrReps = toFiniteOrNull(ex.corrReps);
+      const rawCorrEq = toFiniteOrNull(ex.corrEqWeight);
+      const targetRir = toFiniteOrNull(ex.targetRir) ?? 2;
+
+      const targetWeight = corrW !== null ? corrW : planW;
+      const targetReps = corrReps !== null ? corrReps : planReps;
+      const eqLevel = calcEquivalentAtTargetReps(
+        corrW !== null ? corrW : planW,
+        corrReps !== null ? corrReps : planReps,
+        planReps !== null ? planReps : corrReps,
+        rawCorrEq
+      );
+
+      const taskText = `${formatWeightShort(targetWeight)} кг 3×${targetReps !== null ? Math.round(targetReps) : '—'} RIR${targetRir}`;
+      const eqText = eqLevel !== null ? `${formatWeightShort(eqLevel)} кг` : '—';
+
+      const mainS1 = document.getElementById(`s1_${idx}`);
+      const mainS2 = document.getElementById(`s2_${idx}`);
+      const mainS3 = document.getElementById(`s3_${idx}`);
+      const mainRir = document.getElementById(`rir_${idx}`);
+
+      fullscreenState = { mode: 'workout', idx };
+      titleEl.textContent = `${currentWorkout.split} · Упражнение ${idx + 1}`;
+      overlay.className = 'fullscreen-overlay fs-mode-workout open';
+      document.body.classList.add('modal-open');
+      updateFullscreenBounds();
+
+      bodyEl.innerHTML = `
+        <div class="ex-card">
+          <div class="ex-header">
+            <div class="ex-name">${idx + 1}. ${escapeHtml(ex.exercise)}</div>
+            <div class="plan-pill">
+              ${escapeHtml(taskText)}
+              <div class="plan-sub">план. уровень: ${escapeHtml(eqText)}</div>
+            </div>
+          </div>
+
+          <div class="inputs-grid">
+            <div class="field">
+              <label>Подход 1</label>
+              <input type="number" inputmode="numeric" id="fs_s1_${idx}" value="${escapeHtml(mainS1 ? mainS1.value : '')}" placeholder="${targetReps ?? ''}" oninput="syncWorkoutInputs('fs_', '', ${idx})" />
+            </div>
+            <div class="field">
+              <label>Подход 2</label>
+              <input type="number" inputmode="numeric" id="fs_s2_${idx}" value="${escapeHtml(mainS2 ? mainS2.value : '')}" placeholder="${targetReps ?? ''}" oninput="syncWorkoutInputs('fs_', '', ${idx})" />
+            </div>
+            <div class="field">
+              <label>Подход 3</label>
+              <input type="number" inputmode="numeric" id="fs_s3_${idx}" value="${escapeHtml(mainS3 ? mainS3.value : '')}" placeholder="${targetReps ?? ''}" oninput="syncWorkoutInputs('fs_', '', ${idx})" />
+            </div>
+            <div class="field">
+              <label>RIR</label>
+              <input type="number" step="0.5" inputmode="decimal" id="fs_rir_${idx}" value="${escapeHtml(mainRir ? mainRir.value : '')}" placeholder="2" oninput="syncWorkoutInputs('fs_', '', ${idx})" />
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <button type="button" class="mini-btn" onclick="fillPlannedBoth(${idx}, '${escapeJs(String(targetReps ?? ''))}')">
+              Подставить план (${escapeHtml(String(targetReps ?? ''))})
+            </button>
+            <button type="button" class="mini-btn" onclick="closeFullscreenExercise()">
+              Готово
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function openFullscreenAnalyticsExercise(idx) {
+      const sourceInst = chartInstances[idx];
+      if (!sourceInst) return;
+
+      const overlay = document.getElementById('fullscreenOverlay');
+      const titleEl = document.getElementById('fsTopbarTitle');
+      const bodyEl = document.getElementById('fsContent');
+      if (!overlay || !titleEl || !bodyEl) return;
+
+      const splitSelect = document.getElementById('splitSelect');
+      const splitLabel = splitSelect ? splitSelect.value : 'Аналитика';
+
+      titleEl.textContent = `${splitLabel} · График`;
+      overlay.className = 'fullscreen-overlay fs-mode-analytics open';
+      document.body.classList.add('modal-open');
+      updateFullscreenBounds();
+
+      bodyEl.innerHTML = `
+        <div class="chart-card">
+          <div class="chart-card-head">
+            <h3 class="chart-card-title">${idx + 1}. ${escapeHtml(sourceInst.exercise)}</h3>
+          </div>
+
+          <div class="legend-row">
+            <span class="legend-item"><i class="legend-dot" style="background: var(--line-plan);"></i>Целевой уровень (жёсткий план, кг)</span>
+            <span class="legend-item"><i class="legend-dot" style="background: var(--line-corr);"></i>Планируемый уровень (эквивалент, кг)</span>
+          </div>
+
+          <div class="chart-wrap">
+            <canvas id="progressCanvas_fs" class="chart-canvas"></canvas>
+          </div>
+
+          <div id="chartDateBox_fs" class="chart-date-bar">—</div>
+
+          <div class="plan-compare-grid">
+            <div class="stat-box">
+              <div class="stat-header">
+                <span class="stat-label">Жёсткий план</span>
+                <button type="button" class="help-btn" title="Что означает жёсткий план" onclick="openInfoModal('hardPlan')">?</button>
+              </div>
+              <div id="statHardPlan_fs" class="stat-val">—</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-header">
+                <span class="stat-label">Корр. план и планируемый уровень</span>
+                <button type="button" class="help-btn" title="Как рассчитывается эквивалент и планируемый уровень" onclick="openInfoModal('corrPlan')">?</button>
+              </div>
+              <div id="statCorrPlan_fs" class="stat-val">—</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const fsInst = {
+        idx: 'fs',
+        exercise: sourceInst.exercise,
+        points: sourceInst.points,
+        activeIndex: sourceInst.activeIndex,
+        fitContainer: true,
+        onPointSelect: (newIdx) => {
+          sourceInst.activeIndex = newIdx;
+          refreshChartInstance(sourceInst);
+        }
+      };
+
+      fullscreenState = { mode: 'analytics', idx, chartInst: fsInst };
+      attachCanvasEvents(fsInst);
+
+      requestAnimationFrame(() => {
+        updateFullscreenBounds();
+        requestAnimationFrame(() => {
+          refreshChartInstance(fsInst);
+        });
+      });
+    }
+
+    function closeFullscreenExercise() {
+      if (!fullscreenState) return;
+
+      if (fullscreenState.mode === 'workout') {
+        syncWorkoutInputs('fs_', '', fullscreenState.idx);
+      } else if (fullscreenState.mode === 'analytics' && fullscreenState.chartInst) {
+        const src = chartInstances[fullscreenState.idx];
+        if (src) {
+          src.activeIndex = fullscreenState.chartInst.activeIndex;
+          refreshChartInstance(src);
+        }
+      }
+
+      const overlay = document.getElementById('fullscreenOverlay');
+      const bodyEl = document.getElementById('fsContent');
+      if (overlay) {
+        overlay.className = 'fullscreen-overlay';
+      }
+      if (bodyEl) {
+        bodyEl.innerHTML = '';
+      }
+      document.body.classList.remove('modal-open');
+      fullscreenState = null;
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const infoBackdrop = document.getElementById('infoModalBackdrop');
+        if (infoBackdrop && infoBackdrop.classList.contains('open')) {
+          closeInfoModal();
+          return;
+        }
+        if (fullscreenState) {
+          closeFullscreenExercise();
+        }
+      }
+    });
 
     function setStatus(text, type = '') {
       const box = document.getElementById('statusBox');
+      if (!box) return;
       box.textContent = text;
       box.className = 'status-box show' + (type ? ' ' + type : '');
+    }
+
+    window.addEventListener('error', (event) => {
+      setStatus('Ошибка скрипта: ' + (event.message || 'неизвестная ошибка'), 'err');
+    });
+
+    window.addEventListener('unhandledrejection', (event) => {
+      const reason = event.reason && event.reason.message ? event.reason.message : String(event.reason || '');
+      setStatus('Ошибка запроса: ' + reason, 'err');
+    });
+
+    function normalizeSplitName(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      const lower = s.toLowerCase();
+      if (lower === 'а' || lower === 'тренировка а' || lower.endsWith(' а')) return 'Тренировка А';
+      if (lower === 'б' || lower === 'тренировка б' || lower.endsWith(' б')) return 'Тренировка Б';
+      if (lower === 'в' || lower === 'тренировка в' || lower.endsWith(' в')) return 'Тренировка В';
+      return s;
+    }
+
+    function switchTab(tabName) {
+      activeTab = tabName === 'analytics' ? 'analytics' : 'workout';
+
+      const track = document.getElementById('viewsTrack');
+      const tabWorkout = document.getElementById('tabWorkout');
+      const tabAnalytics = document.getElementById('tabAnalytics');
+
+      const isAnalytics = activeTab === 'analytics';
+      if (track) {
+        track.classList.toggle('show-analytics', isAnalytics);
+      }
+      if (tabWorkout) {
+        tabWorkout.classList.toggle('active', !isAnalytics);
+        tabWorkout.setAttribute('aria-selected', String(!isAnalytics));
+      }
+      if (tabAnalytics) {
+        tabAnalytics.classList.toggle('active', isAnalytics);
+        tabAnalytics.setAttribute('aria-selected', String(isAnalytics));
+      }
+
+      if (isAnalytics) {
+        if (calOpen) toggleCalendar(false);
+        if (!analyticsData && !analyticsLoading) {
+          loadAnalytics(false);
+        } else {
+          renderSplitCharts();
+        }
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function initSwipeNavigation() {
+      const viewport = document.getElementById('viewsViewport');
+      if (!viewport) return;
+
+      let startX = 0;
+      let startY = 0;
+      let tracking = false;
+
+      viewport.addEventListener('touchstart', (e) => {
+        if (fullscreenState) return;
+        if (!e.touches || e.touches.length !== 1) {
+          tracking = false;
+          return;
+        }
+        const target = e.target;
+        if (
+          target.closest('.calendar-popover') ||
+          target.closest('input') ||
+          target.closest('select') ||
+          target.closest('button') ||
+          target.closest('canvas')
+        ) {
+          tracking = false;
+          return;
+        }
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        tracking = true;
+      }, { passive: true });
+
+      viewport.addEventListener('touchend', (e) => {
+        if (!tracking || !e.changedTouches || e.changedTouches.length !== 1) {
+          tracking = false;
+          return;
+        }
+        tracking = false;
+
+        const endX = e.changedTouches[0].clientX;
+        const endY = e.changedTouches[0].clientY;
+        const dx = endX - startX;
+        const dy = endY - startY;
+
+        if (Math.abs(dx) < 65 || Math.abs(dx) < Math.abs(dy) * 1.4) {
+          return;
+        }
+
+        if (dx < 0 && activeTab === 'workout') {
+          switchTab('analytics');
+        } else if (dx > 0 && activeTab === 'analytics') {
+          switchTab('workout');
+        }
+      }, { passive: true });
+    }
+
+    async function loadAnalytics(forceRefresh = false) {
+      if (analyticsLoading) return;
+      if (analyticsData && !forceRefresh) {
+        renderSplitCharts();
+        return;
+      }
+
+      const btn = document.getElementById('btnRefreshAnalytics');
+      analyticsLoading = true;
+      if (btn) btn.disabled = true;
+      setStatus('Загружаю данные графиков прогрессии...');
+
+      try {
+        const url = `${API_URL}?action=analytics&token=${encodeURIComponent(API_TOKEN)}`;
+        const resp = await fetch(url);
+        const data = await resp.json();
+
+        if (!data.ok) {
+          throw new Error(data.error || 'Ошибка загрузки аналитики');
+        }
+
+        analyticsData = data;
+        renderSplitCharts();
+        setStatus('Аналитика обновлена', 'ok');
+      } catch (err) {
+        setStatus('Ошибка аналитики: ' + err.message, 'err');
+      } finally {
+        analyticsLoading = false;
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function onSplitChange() {
+      renderSplitCharts();
+    }
+
+    function toFiniteOrNull(v) {
+      if (v === '' || v === null || v === undefined) return null;
+      const n = Number(String(v).replace(',', '.'));
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function formatWeightShort(v) {
+      if (v === null || v === undefined || !Number.isFinite(v)) return '—';
+      return Number.isInteger(v) ? String(v) : v.toFixed(1).replace('.', ',');
+    }
+
+    function calcEquivalentAtTargetReps(corrWeight, corrReps, targetReps, fallbackEq) {
+      if (fallbackEq !== null && Number.isFinite(fallbackEq)) {
+        return fallbackEq;
+      }
+      if (!Number.isFinite(corrWeight) || corrWeight <= 0) return null;
+      const actualReps = Number.isFinite(corrReps) && corrReps > 0 ? corrReps : targetReps;
+      const goalReps = Number.isFinite(targetReps) && targetReps > 0 ? targetReps : actualReps;
+      if (!Number.isFinite(actualReps) || actualReps <= 0 || !Number.isFinite(goalReps) || goalReps <= 0) {
+        return corrWeight;
+      }
+      const epley1RM = corrWeight * (1 + actualReps / 30);
+      return epley1RM / (1 + goalReps / 30);
+    }
+
+    function formatHardPlanText(pt) {
+      const w = formatWeightShort(pt.planWeight);
+      const reps = pt.planReps !== null && Number.isFinite(pt.planReps) ? Math.round(pt.planReps) : '—';
+      const rir = pt.targetRir !== null && Number.isFinite(pt.targetRir) ? pt.targetRir : 2;
+      if (w === '—' && reps === '—') return '—';
+      return `${w} кг 3×${reps} RIR${rir}`;
+    }
+
+    function formatCorrPlanText(pt) {
+      if (!pt.hasCorrPlan || pt.corrEqWeight === null || !Number.isFinite(pt.corrEqWeight)) {
+        return '— (ожидает выполнения предыдущей)';
+      }
+
+      const w = formatWeightShort(pt.corrWeight !== null ? pt.corrWeight : pt.planWeight);
+      const repsNum = pt.corrReps !== null && Number.isFinite(pt.corrReps)
+        ? Math.round(pt.corrReps)
+        : (pt.planReps !== null && Number.isFinite(pt.planReps) ? Math.round(pt.planReps) : null);
+      const repsStr = repsNum !== null ? String(repsNum) : '—';
+      const rir = pt.targetRir !== null && Number.isFinite(pt.targetRir) ? pt.targetRir : 2;
+
+      const targetRepsNum = pt.planReps !== null && Number.isFinite(pt.planReps) ? Math.round(pt.planReps) : repsNum;
+      const eqStr = formatWeightShort(pt.corrEqWeight);
+      const goalRepsStr = targetRepsNum !== null ? String(targetRepsNum) : '—';
+
+      if (w === '—' && repsStr === '—') return '—';
+      return `${w} кг 3×${repsStr} RIR${rir} (эквивалент ${eqStr} кг 3×${goalRepsStr} RIR${rir})`;
+    }
+
+    function pointHasFactExecution(pt) {
+      if (!pt || typeof pt !== 'object') return false;
+      const factEq = toFiniteOrNull(pt.factEqWeight);
+      if (factEq !== null && factEq > 0) return true;
+      const s1 = toFiniteOrNull(pt.factSet1);
+      const s2 = toFiniteOrNull(pt.factSet2);
+      const s3 = toFiniteOrNull(pt.factSet3);
+      if (s1 !== null || s2 !== null || s3 !== null) return true;
+      if (pt.factDate && String(pt.factDate).trim() !== '') return true;
+      if (pt.isCompleted === true) return true;
+      return false;
+    }
+
+    function findActivePointIndex(points) {
+      if (!Array.isArray(points) || !points.length) return -1;
+      for (let i = points.length - 1; i >= 0; i--) {
+        if (points[i].hasCorrPlan && points[i].corrEqWeight !== null && Number.isFinite(points[i].corrEqWeight)) {
+          return i;
+        }
+      }
+      return points.length - 1;
+    }
+
+    function buildExercisePoints(rawPoints) {
+      const list = Array.isArray(rawPoints) ? rawPoints : [];
+
+      let lastCompletedIdx = -1;
+      for (let i = 0; i < list.length; i++) {
+        if (pointHasFactExecution(list[i])) {
+          lastCompletedIdx = i;
+        }
+      }
+
+      const maxAllowedCorrIdx = lastCompletedIdx + 1;
+
+      return list.map((pt, idx) => {
+        const planWeight = toFiniteOrNull(pt.planWeight);
+        const planReps = toFiniteOrNull(pt.planReps);
+        const targetRir = toFiniteOrNull(pt.targetRir);
+        const hasFact = pointHasFactExecution(pt);
+
+        const withinCorrHorizon = idx <= maxAllowedCorrIdx;
+        const rawCorrWeight = toFiniteOrNull(pt.corrWeight);
+        const rawCorrReps = toFiniteOrNull(pt.corrReps);
+        const rawCorrEq = toFiniteOrNull(pt.corrEqWeight);
+
+        let corrWeight = null;
+        let corrReps = null;
+        let corrEqWeight = null;
+        let hasCorrPlan = false;
+
+        if (withinCorrHorizon && (hasFact || rawCorrWeight !== null || rawCorrReps !== null || rawCorrEq !== null)) {
+          corrWeight = rawCorrWeight !== null ? rawCorrWeight : planWeight;
+          corrReps = rawCorrReps !== null ? rawCorrReps : planReps;
+          corrEqWeight = calcEquivalentAtTargetReps(
+            corrWeight,
+            corrReps,
+            planReps !== null ? planReps : corrReps,
+            rawCorrEq
+          );
+          hasCorrPlan = corrEqWeight !== null && Number.isFinite(corrEqWeight);
+        }
+
+        return {
+          date: formatDateToDDMMYYYY(pt.date),
+          planWeight,
+          planReps,
+          corrWeight,
+          corrReps,
+          corrEqWeight,
+          targetRir,
+          hasFact,
+          hasCorrPlan
+        };
+      });
+    }
+
+    function renderSplitCharts() {
+      const splitSelect = document.getElementById('splitSelect');
+      const container = document.getElementById('analyticsChartsArea');
+      if (!splitSelect || !container) return;
+
+      const selectedSplit = normalizeSplitName(splitSelect.value || ALLOWED_SPLITS[0]);
+      if (!analyticsData || !Array.isArray(analyticsData.exercises)) {
+        container.innerHTML = '';
+        chartInstances = [];
+        return;
+      }
+
+      const splitExercises = analyticsData.exercises.filter(ex =>
+        normalizeSplitName(ex.split) === selectedSplit
+      );
+
+      if (!splitExercises.length) {
+        container.innerHTML = `
+          <div class="chart-card">
+            <h3 class="chart-card-title">${escapeHtml(selectedSplit)}</h3>
+            <div class="workout-sub">Нет упражнений для выбранной тренировки.</div>
+          </div>
+        `;
+        chartInstances = [];
+        return;
+      }
+
+      container.innerHTML = splitExercises.map((ex, idx) => {
+        return `
+          <div class="chart-card" id="chartCard_${idx}">
+            <div class="chart-card-head">
+              <h3 class="chart-card-title">${idx + 1}. ${escapeHtml(ex.exercise)}</h3>
+              <button
+                type="button"
+                class="expand-btn"
+                title="Развернуть на весь экран"
+                aria-label="Развернуть график упражнения на весь экран"
+                onclick="openFullscreenAnalyticsExercise(${idx})"
+              >${EXPAND_SVG}</button>
+            </div>
+
+            <div class="legend-row">
+              <span class="legend-item"><i class="legend-dot" style="background: var(--line-plan);"></i>Целевой уровень (жёсткий план, кг)</span>
+              <span class="legend-item"><i class="legend-dot" style="background: var(--line-corr);"></i>Планируемый уровень (эквивалент, кг)</span>
+            </div>
+
+            <div class="chart-wrap">
+              <canvas id="progressCanvas_${idx}" class="chart-canvas"></canvas>
+            </div>
+
+            <div id="chartDateBox_${idx}" class="chart-date-bar">—</div>
+
+            <div class="plan-compare-grid">
+              <div class="stat-box">
+                <div class="stat-header">
+                  <span class="stat-label">Жёсткий план</span>
+                  <button type="button" class="help-btn" title="Что означает жёсткий план" onclick="openInfoModal('hardPlan')">?</button>
+                </div>
+                <div id="statHardPlan_${idx}" class="stat-val">—</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-header">
+                  <span class="stat-label">Корр. план и планируемый уровень</span>
+                  <button type="button" class="help-btn" title="Как рассчитывается эквивалент и планируемый уровень" onclick="openInfoModal('corrPlan')">?</button>
+                </div>
+                <div id="statCorrPlan_${idx}" class="stat-val">—</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      chartInstances = splitExercises.map((ex, idx) => {
+        const points = buildExercisePoints(ex.points);
+        const inst = {
+          idx: idx,
+          exercise: ex.exercise,
+          points: points,
+          activeIndex: findActivePointIndex(points),
+          height: 210
+        };
+
+        attachCanvasEvents(inst);
+        refreshChartInstance(inst);
+        return inst;
+      });
+    }
+
+    function refreshChartInstance(inst) {
+      updateInstanceFields(inst);
+      drawInstanceChart(inst);
+    }
+
+    function updateInstanceFields(inst) {
+      const dateBox = document.getElementById(`chartDateBox_${inst.idx}`);
+      const hardEl = document.getElementById(`statHardPlan_${inst.idx}`);
+      const corrEl = document.getElementById(`statCorrPlan_${inst.idx}`);
+      if (!dateBox || !hardEl || !corrEl) return;
+
+      if (!inst.points.length || inst.activeIndex < 0) {
+        dateBox.textContent = '—';
+        hardEl.textContent = '—';
+        corrEl.textContent = '—';
+        return;
+      }
+
+      const pt = inst.points[inst.activeIndex] || inst.points[inst.points.length - 1];
+      dateBox.textContent = pt.date || '—';
+      hardEl.textContent = formatHardPlanText(pt);
+      corrEl.textContent = formatCorrPlanText(pt);
+    }
+
+    function drawInstanceChart(inst) {
+      const canvas = document.getElementById(`progressCanvas_${inst.idx}`);
+      if (!canvas) return;
+
+      const wrap = canvas.parentElement;
+      const wrapRect = wrap ? wrap.getBoundingClientRect() : null;
+      const rect = canvas.getBoundingClientRect();
+
+      const width = Math.max(220, Math.floor(rect.width || (wrapRect ? wrapRect.width - 12 : 300)));
+      let height = inst.height || 210;
+      if (inst.fitContainer && wrap) {
+        const style = window.getComputedStyle(wrap);
+        const padV = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0) + 2;
+        const availH = Math.floor((wrap.clientHeight || rect.height || 180) - padV);
+        height = Math.max(90, availH);
+      }
+
+      const dpr = window.devicePixelRatio || 1;
+
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, width, height);
+
+      const points = inst.points;
+      if (!points.length) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Нет данных для графика', width / 2, height / 2);
+        ctx.restore();
+        return;
+      }
+
+      const padLeft = 42;
+      const padRight = 16;
+      const padTop = 14;
+      const padBottom = 28;
+      const plotW = Math.max(40, width - padLeft - padRight);
+      const plotH = Math.max(36, height - padTop - padBottom);
+
+      const allVals = [];
+      points.forEach(p => {
+        if (p.planWeight !== null) allVals.push(p.planWeight);
+        if (p.corrEqWeight !== null) allVals.push(p.corrEqWeight);
+      });
+
+      let minV = allVals.length ? Math.min(...allVals) : 0;
+      let maxV = allVals.length ? Math.max(...allVals) : 100;
+      if (minV === maxV) {
+        minV = Math.max(0, minV - 5);
+        maxV = maxV + 5;
+      } else {
+        const span = maxV - minV;
+        minV = Math.max(0, Math.floor((minV - span * 0.08) / 5) * 5);
+        maxV = Math.ceil((maxV + span * 0.08) / 5) * 5;
+      }
+
+      const yTicks = plotH < 120 ? 3 : 4;
+      ctx.font = '10px sans-serif';
+      ctx.textBaseline = 'middle';
+
+      for (let t = 0; t <= yTicks; t++) {
+        const ratio = t / yTicks;
+        const val = maxV - ratio * (maxV - minV);
+        const y = padTop + ratio * plotH;
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(padLeft + plotW, y);
+        ctx.stroke();
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(formatWeightShort(val), padLeft - 6, y);
+      }
+
+      ctx.save();
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('кг', 4, padTop - 4);
+      ctx.restore();
+
+      const count = points.length;
+      function getX(i) {
+        if (count === 1) return padLeft + plotW / 2;
+        return padLeft + (i / (count - 1)) * plotW;
+      }
+      function getY(val) {
+        return padTop + ((maxV - val) / (maxV - minV)) * plotH;
+      }
+
+      /* Подписи дат по оси X с защитой от наложения соседних меток */
+      const maxXLabels = Math.max(4, Math.floor(plotW / 50));
+      const labelStep = Math.max(1, Math.ceil(count / maxXLabels));
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+
+      let lastLabelX = -Infinity;
+      for (let i = 0; i < count; i += labelStep) {
+        const lx = getX(i);
+        const dStr = points[i].date || '';
+        const shortD = dStr.length >= 5 ? dStr.slice(0, 5) : dStr;
+        ctx.fillText(shortD, lx, padTop + plotH + 6);
+        lastLabelX = lx;
+      }
+      if (count > 1 && (count - 1) % labelStep !== 0) {
+        const endX = getX(count - 1);
+        if (endX - lastLabelX >= 34) {
+          const dStr = points[count - 1].date || '';
+          const shortD = dStr.length >= 5 ? dStr.slice(0, 5) : dStr;
+          ctx.fillText(shortD, endX, padTop + plotH + 6);
+        }
+      }
+
+      function drawSeriesByGetter(getter, color) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.2;
+
+        let started = false;
+        ctx.beginPath();
+        for (let i = 0; i < count; i++) {
+          const val = getter(points[i]);
+          if (val === null || !Number.isFinite(val)) {
+            started = false;
+            continue;
+          }
+          const x = getX(i);
+          const y = getY(val);
+          if (!started) {
+            ctx.moveTo(x, y);
+            started = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
+        }
+        ctx.stroke();
+
+        for (let i = 0; i < count; i++) {
+          const val = getter(points[i]);
+          if (val === null || !Number.isFinite(val)) continue;
+          const x = getX(i);
+          const y = getY(val);
+          ctx.fillStyle = i === inst.activeIndex ? '#ffffff' : color;
+          ctx.beginPath();
+          ctx.arc(x, y, i === inst.activeIndex ? 4.2 : 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      drawSeriesByGetter(p => p.planWeight, '#38bdf8');
+      drawSeriesByGetter(p => p.corrEqWeight, '#f59e0b');
+
+      if (inst.activeIndex >= 0 && inst.activeIndex < count) {
+        const ax = getX(inst.activeIndex);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(248, 250, 252, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(ax, padTop);
+        ctx.lineTo(ax, padTop + plotH);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function attachCanvasEvents(inst) {
+      const canvas = document.getElementById(`progressCanvas_${inst.idx}`);
+      if (!canvas) return;
+
+      function pickByClientX(clientX) {
+        if (!inst.points.length) return;
+        const rect = canvas.getBoundingClientRect();
+        const padLeft = 42;
+        const padRight = 16;
+        const plotW = Math.max(40, rect.width - padLeft - padRight);
+        const relX = Math.max(0, Math.min(plotW, clientX - rect.left - padLeft));
+        const count = inst.points.length;
+        const idx = count === 1 ? 0 : Math.round((relX / plotW) * (count - 1));
+        if (idx !== inst.activeIndex) {
+          inst.activeIndex = idx;
+          refreshChartInstance(inst);
+          if (typeof inst.onPointSelect === 'function') {
+            inst.onPointSelect(idx);
+          }
+        }
+      }
+
+      canvas.addEventListener('pointerdown', (e) => pickByClientX(e.clientX));
+      canvas.addEventListener('pointermove', (e) => {
+        if (e.buttons > 0 || e.pointerType === 'touch') {
+          pickByClientX(e.clientX);
+        }
+      });
+    }
+
+    function redrawAllVisibleCharts() {
+      if (activeTab === 'analytics') {
+        chartInstances.forEach(inst => drawInstanceChart(inst));
+      }
+      if (fullscreenState) {
+        updateFullscreenBounds();
+        if (fullscreenState.mode === 'analytics' && fullscreenState.chartInst) {
+          requestAnimationFrame(() => {
+            updateFullscreenBounds();
+            if (fullscreenState && fullscreenState.chartInst) {
+              drawInstanceChart(fullscreenState.chartInst);
+            }
+          });
+        }
+      }
+    }
+
+    window.addEventListener('resize', redrawAllVisibleCharts);
+    window.addEventListener('orientationchange', () => {
+      setTimeout(redrawAllVisibleCharts, 140);
+    });
+
+    function pad2(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function getTodayDDMMYYYY() {
+      const now = new Date();
+      return `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getFullYear()}`;
+    }
+
+    function formatDateToDDMMYYYY(val) {
+      if (!val) return getTodayDDMMYYYY();
+      const str = String(val).trim();
+
+      const ddmmyyyy = str.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+      if (ddmmyyyy) {
+        return str;
+      }
+
+      const yyyymmdd = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (yyyymmdd) {
+        return `${yyyymmdd[3]}.${yyyymmdd[2]}.${yyyymmdd[1]}`;
+      }
+
+      const parsed = new Date(str);
+      if (!Number.isNaN(parsed.getTime())) {
+        return `${pad2(parsed.getDate())}.${pad2(parsed.getMonth() + 1)}.${parsed.getFullYear()}`;
+      }
+
+      return getTodayDDMMYYYY();
+    }
+
+    function parseDDMMYYYYToDate(str) {
+      const m = String(str || '').trim().match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+      if (!m) return null;
+
+      const day = Number(m[1]);
+      const month = Number(m[2]);
+      const year = Number(m[3]);
+
+      if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+        return null;
+      }
+
+      const dt = new Date(year, month - 1, day);
+      if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day) {
+        return null;
+      }
+      return dt;
+    }
+
+    function isValidDDMMYYYY(str) {
+      return parseDDMMYYYYToDate(str) !== null;
+    }
+
+    function syncCalendarMonthToInput() {
+      const inputEl = document.getElementById('factDateInput');
+      const parsed = inputEl ? parseDDMMYYYYToDate(inputEl.value) : null;
+      const base = parsed || new Date();
+      calViewYear = base.getFullYear();
+      calViewMonth = base.getMonth();
+    }
+
+    function toggleCalendar(forceState) {
+      const pop = document.getElementById('calendarPopover');
+      if (!pop) return;
+      calOpen = typeof forceState === 'boolean' ? forceState : !calOpen;
+      if (calOpen) {
+        syncCalendarMonthToInput();
+        renderCalendarGrid();
+        pop.classList.add('open');
+      } else {
+        pop.classList.remove('open');
+      }
+    }
+
+    function shiftCalendarMonth(deltaMonths) {
+      const next = new Date(calViewYear, calViewMonth + deltaMonths, 1);
+      calViewYear = next.getFullYear();
+      calViewMonth = next.getMonth();
+      renderCalendarGrid();
+    }
+
+    function selectCalendarDate(year, month, day) {
+      const inputEl = document.getElementById('factDateInput');
+      if (!inputEl) return;
+      inputEl.value = `${pad2(day)}.${pad2(month + 1)}.${year}`;
+      onFactDateChange();
+      toggleCalendar(false);
+    }
+
+    function renderCalendarGrid() {
+      const titleEl = document.getElementById('calTitle');
+      const weekdaysEl = document.getElementById('calWeekdays');
+      const daysEl = document.getElementById('calDays');
+      const inputEl = document.getElementById('factDateInput');
+      if (!titleEl || !weekdaysEl || !daysEl) return;
+
+      titleEl.textContent = `${MONTHS_RU[calViewMonth]} ${calViewYear} г.`;
+      weekdaysEl.innerHTML = WEEKDAYS_MON.map(w => `<div class="cal-weekday">${w}</div>`).join('');
+
+      const selectedDate = inputEl ? parseDDMMYYYYToDate(inputEl.value) : null;
+      const now = new Date();
+
+      const firstOfMonth = new Date(calViewYear, calViewMonth, 1);
+      const startOffset = (firstOfMonth.getDay() + 6) % 7;
+      const gridStart = new Date(calViewYear, calViewMonth, 1 - startOffset);
+
+      const cells = [];
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+        const y = d.getFullYear();
+        const m = d.getMonth();
+        const dayNum = d.getDate();
+
+        const isOtherMonth = m !== calViewMonth;
+        const isToday =
+          y === now.getFullYear() &&
+          m === now.getMonth() &&
+          dayNum === now.getDate();
+        const isSelected =
+          selectedDate &&
+          y === selectedDate.getFullYear() &&
+          m === selectedDate.getMonth() &&
+          dayNum === selectedDate.getDate();
+
+        const cls = ['cal-day'];
+        if (isOtherMonth) cls.push('other-month');
+        if (isToday) cls.push('is-today');
+        if (isSelected) cls.push('is-selected');
+
+        cells.push(
+          `<button type="button" class="${cls.join(' ')}" onclick="selectCalendarDate(${y}, ${m}, ${dayNum})">${dayNum}</button>`
+        );
+      }
+
+      daysEl.innerHTML = cells.join('');
+    }
+
+    function maskDDMMYYYYInput(inputEl) {
+      const digits = inputEl.value.replace(/\D/g, '').slice(0, 8);
+      let formatted = '';
+      if (digits.length > 0) {
+        formatted += digits.slice(0, 2);
+      }
+      if (digits.length >= 3) {
+        formatted += '.' + digits.slice(2, 4);
+      }
+      if (digits.length >= 5) {
+        formatted += '.' + digits.slice(4, 8);
+      }
+      inputEl.value = formatted;
+      onFactDateChange();
+
+      const parsed = parseDDMMYYYYToDate(formatted);
+      if (parsed) {
+        calViewYear = parsed.getFullYear();
+        calViewMonth = parsed.getMonth();
+        if (calOpen) renderCalendarGrid();
+      }
+    }
+
+    function onFactDateChange() {
+      const inputEl = document.getElementById('factDateInput');
+      const saveBtn = document.getElementById('btnSave');
+      if (!inputEl) return;
+
+      const val = inputEl.value.trim();
+      const valid = isValidDDMMYYYY(val);
+      inputEl.classList.toggle('invalid', !valid);
+
+      if (saveBtn) {
+        saveBtn.textContent = valid
+          ? `Сохранить тренировку (${val})`
+          : 'Сохранить тренировку (укажите ДД.ММ.ГГГГ)';
+      }
+    }
+
+    function setTodayFactDate() {
+      const now = new Date();
+      const inputEl = document.getElementById('factDateInput');
+      if (inputEl) {
+        inputEl.value = `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getFullYear()}`;
+        onFactDateChange();
+      }
+      calViewYear = now.getFullYear();
+      calViewMonth = now.getMonth();
+      if (calOpen) {
+        renderCalendarGrid();
+        toggleCalendar(false);
+      }
     }
 
     async function loadTodayWorkout() {
@@ -274,14 +2265,17 @@
 
         if (!data.workout) {
           currentWorkout = null;
+          calOpen = false;
           document.getElementById('workoutArea').innerHTML = '';
           setStatus(data.message || 'Все тренировки выполнены', 'ok');
           return;
         }
 
         currentWorkout = data.workout;
+        calOpen = false;
         renderWorkout(currentWorkout);
-        setStatus(`Загружена: ${currentWorkout.split} (план: ${currentWorkout.planDate})`, 'ok');
+        const formattedPlan = formatDateToDDMMYYYY(currentWorkout.planDate);
+        setStatus(`Загружена: ${currentWorkout.split} (план: ${formattedPlan})`, 'ok');
       } catch (err) {
         setStatus('Ошибка: ' + err.message, 'err');
       } finally {
@@ -291,21 +2285,48 @@
 
     function renderWorkout(workout) {
       const area = document.getElementById('workoutArea');
+      const formattedPlanDate = formatDateToDDMMYYYY(workout.planDate);
+      const initialFactDate = formatDateToDDMMYYYY(workout.todayDate);
+      const parsedInit = parseDDMMYYYYToDate(initialFactDate) || new Date();
+      calViewYear = parsedInit.getFullYear();
+      calViewMonth = parsedInit.getMonth();
+
       const cardsHtml = workout.exercises.map((ex, idx) => {
-        const targetWeight = (ex.corrWeight !== '' && ex.corrWeight !== null && ex.corrWeight !== undefined)
-          ? ex.corrWeight
-          : ex.planWeight;
-        const targetReps = (ex.corrReps !== '' && ex.corrReps !== null && ex.corrReps !== undefined)
-          ? ex.corrReps
-          : ex.planReps;
+        const planW = toFiniteOrNull(ex.planWeight);
+        const planReps = toFiniteOrNull(ex.planReps);
+        const corrW = toFiniteOrNull(ex.corrWeight);
+        const corrReps = toFiniteOrNull(ex.corrReps);
+        const rawCorrEq = toFiniteOrNull(ex.corrEqWeight);
+        const targetRir = toFiniteOrNull(ex.targetRir) ?? 2;
+
+        const targetWeight = corrW !== null ? corrW : planW;
+        const targetReps = corrReps !== null ? corrReps : planReps;
+        const eqLevel = calcEquivalentAtTargetReps(
+          corrW !== null ? corrW : planW,
+          corrReps !== null ? corrReps : planReps,
+          planReps !== null ? planReps : corrReps,
+          rawCorrEq
+        );
+
+        const taskText = `${formatWeightShort(targetWeight)} кг 3×${targetReps !== null ? Math.round(targetReps) : '—'} RIR${targetRir}`;
+        const eqText = eqLevel !== null ? `${formatWeightShort(eqLevel)} кг` : '—';
 
         return `
           <div class="ex-card">
             <div class="ex-header">
               <div class="ex-name">${idx + 1}. ${escapeHtml(ex.exercise)}</div>
-              <div class="plan-pill">
-                ${escapeHtml(String(targetWeight ?? '—'))} кг × ${escapeHtml(String(targetReps ?? '—'))}
-                <div class="plan-sub">план: ${escapeHtml(String(ex.planWeight ?? '—'))} кг / ${escapeHtml(String(ex.planReps ?? '—'))} повт.</div>
+              <div class="ex-header-right">
+                <div class="plan-pill">
+                  ${escapeHtml(taskText)}
+                  <div class="plan-sub">план. уровень: ${escapeHtml(eqText)}</div>
+                </div>
+                <button
+                  type="button"
+                  class="expand-btn"
+                  title="Развернуть на весь экран"
+                  aria-label="Развернуть упражнение на весь экран"
+                  onclick="openFullscreenWorkoutExercise(${idx})"
+                >${EXPAND_SVG}</button>
               </div>
             </div>
 
@@ -341,16 +2362,74 @@
         <div class="workout-meta">
           <div>
             <div class="workout-title">${escapeHtml(workout.split)}</div>
-            <div class="workout-sub">План: ${escapeHtml(workout.planDate)} • Факт дата: ${escapeHtml(workout.todayDate)}</div>
+            <div class="workout-sub">План: ${escapeHtml(formattedPlanDate)}</div>
           </div>
           <div class="badge">${workout.exercises.length} упр.</div>
         </div>
+
+        <div id="dateCard" class="date-card">
+          <div class="date-top">
+            <label class="date-label" for="factDateInput">Факт дата (ДД.ММ.ГГГГ)</label>
+            <button type="button" class="mini-btn" onclick="setTodayFactDate()">Сегодня</button>
+          </div>
+          <div class="date-row">
+            <div class="date-input-wrap">
+              <input
+                type="text"
+                inputmode="numeric"
+                maxlength="10"
+                id="factDateInput"
+                class="date-input"
+                value="${escapeHtml(initialFactDate)}"
+                placeholder="ДД.ММ.ГГГГ"
+                onfocus="toggleCalendar(true)"
+                oninput="maskDDMMYYYYInput(this)"
+              />
+              <button
+                type="button"
+                class="cal-trigger"
+                title="Открыть календарь"
+                aria-label="Открыть календарь"
+                onclick="toggleCalendar()"
+              >📅</button>
+            </div>
+          </div>
+
+          <div id="calendarPopover" class="calendar-popover">
+            <div class="cal-header">
+              <div id="calTitle" class="cal-title"></div>
+              <div class="cal-nav-group">
+                <button type="button" class="cal-nav-btn" title="Предыдущий месяц" onclick="shiftCalendarMonth(-1)">‹</button>
+                <button type="button" class="cal-nav-btn" title="Следующий месяц" onclick="shiftCalendarMonth(1)">›</button>
+              </div>
+            </div>
+            <div id="calWeekdays" class="cal-weekdays"></div>
+            <div id="calDays" class="cal-days"></div>
+            <div class="cal-footer">
+              <button type="button" class="cal-link-btn" onclick="setTodayFactDate()">Сегодня</button>
+              <button type="button" class="cal-link-btn" onclick="toggleCalendar(false)">Закрыть</button>
+            </div>
+          </div>
+
+          <div class="date-hint">Нажмите на поле или иконку 📅, чтобы выбрать дату в календаре, либо введите вручную в формате ДД.ММ.ГГГГ.</div>
+        </div>
+
         ${cardsHtml}
         <button id="btnSave" class="save-btn" onclick="saveWorkout()">
-          Сохранить тренировку (${escapeHtml(workout.todayDate)})
+          Сохранить тренировку (${escapeHtml(initialFactDate)})
         </button>
       `;
+
+      renderCalendarGrid();
     }
+
+    document.addEventListener('click', (e) => {
+      if (!calOpen) return;
+      const dateCard = document.getElementById('dateCard');
+      if (dateCard && !dateCard.contains(e.target)) {
+        toggleCalendar(false);
+      }
+    });
 
     function fillPlanned(idx, repsVal) {
       if (!repsVal || repsVal === '—') return;
@@ -362,8 +2441,34 @@
       if (rirEl && rirEl.value === '') rirEl.value = '2';
     }
 
+    function fillPlannedBoth(idx, repsVal) {
+      fillPlanned(idx, repsVal);
+      if (!repsVal || repsVal === '—') return;
+      ['fs_s1_', 'fs_s2_', 'fs_s3_'].forEach(prefix => {
+        const el = document.getElementById(prefix + idx);
+        if (el) el.value = repsVal;
+      });
+      const fsRirEl = document.getElementById('fs_rir_' + idx);
+      if (fsRirEl && fsRirEl.value === '') fsRirEl.value = '2';
+    }
+
     async function saveWorkout() {
       if (!currentWorkout) return;
+
+      if (fullscreenState && fullscreenState.mode === 'workout') {
+        syncWorkoutInputs('fs_', '', fullscreenState.idx);
+      }
+
+      const dateInput = document.getElementById('factDateInput');
+      const factDate = dateInput ? dateInput.value.trim() : getTodayDDMMYYYY();
+
+      if (!isValidDDMMYYYY(factDate)) {
+        if (dateInput) dateInput.classList.add('invalid');
+        setStatus('Введите корректную фактическую дату в формате ДД.ММ.ГГГГ.', 'err');
+        return;
+      }
+
+      toggleCalendar(false);
       const btnSave = document.getElementById('btnSave');
       btnSave.disabled = true;
       setStatus('Сохраняю фактические данные в таблицу...');
@@ -371,6 +2476,7 @@
       try {
         const updates = currentWorkout.exercises.map((ex, idx) => ({
           rowIndex: ex.rowIndex,
+          factDate: factDate,
           factSet1: document.getElementById('s1_' + idx).value,
           factSet2: document.getElementById('s2_' + idx).value,
           factSet3: document.getElementById('s3_' + idx).value,
@@ -383,7 +2489,7 @@
           body: JSON.stringify({
             action: 'saveWorkout',
             token: API_TOKEN,
-            factDate: currentWorkout.todayDate,
+            factDate: factDate,
             updates: updates
           })
         });
@@ -393,9 +2499,12 @@
           throw new Error(data.error || 'Ошибка сохранения');
         }
 
-        setStatus(`Сохранено строк: ${data.savedCount}. Факт дата: ${data.factDate}. Нажмите «Тренировка сегодня» для следующей.`, 'ok');
+        const savedDateDisplay = formatDateToDDMMYYYY(data.factDate || factDate);
+        setStatus(`Сохранено строк: ${data.savedCount}. Факт дата: ${savedDateDisplay}. Нажмите «Тренировка сегодня» для следующей.`, 'ok');
+        closeFullscreenExercise();
         currentWorkout = null;
         document.getElementById('workoutArea').innerHTML = '';
+        analyticsData = null;
       } catch (err) {
         setStatus('Ошибка сохранения: ' + err.message, 'err');
         btnSave.disabled = false;
@@ -413,6 +2522,8 @@
     function escapeJs(str) {
       return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     }
+
+    initSwipeNavigation();
   </script>
 </body>
 </html>
