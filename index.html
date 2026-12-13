@@ -597,9 +597,26 @@
 
     .plan-sub {
       font-size: 11px;
+      font-style: italic;
       color: var(--muted);
       font-weight: 400;
       margin-top: 2px;
+    }
+
+    .ex-card.is-history-locked .field input {
+      opacity: 0.72;
+      background: #131c31;
+      border-color: #273549;
+      color: #cbd5e1;
+      cursor: not-allowed;
+    }
+
+    .history-badge {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 11.5px;
+      font-style: italic;
+      color: var(--muted);
     }
 
     .inputs-grid {
@@ -1572,6 +1589,14 @@
       });
     }
 
+    function formatGoalSublineText(planW, planReps, targetRir) {
+      const wStr = planW !== null && Number.isFinite(planW) ? `${formatWeightShort(planW)} кг` : '—';
+      const repsStr = planReps !== null && Number.isFinite(planReps) ? String(Math.round(planReps)) : '—';
+      const rirStr = formatRirShort(targetRir);
+      if (wStr === '—' && repsStr === '—') return 'цель: —';
+      return `цель: ${wStr} 3×${repsStr} RIR${rirStr}`;
+    }
+
     function openFullscreenWorkoutExercise(idx) {
       if (!currentWorkout || !currentWorkout.exercises || !currentWorkout.exercises[idx]) return;
       const ex = currentWorkout.exercises[idx];
@@ -1590,18 +1615,12 @@
       const rawCorrEq = toFiniteOrNull(ex.corrEqWeight);
       const targetRir = toFiniteOrNull(ex.targetRir) ?? 2;
 
+      const isLocked = Boolean(currentWorkout.isHistoryReadonly);
       const targetWeight = corrW !== null ? corrW : planW;
       const targetReps = corrReps !== null ? corrReps : planReps;
-      const eqLevel = calcEquivalentAtTargetReps(
-        corrW !== null ? corrW : planW,
-        corrReps !== null ? corrReps : planReps,
-        planReps !== null ? planReps : corrReps,
-        rawCorrEq,
-        targetRir
-      );
 
       const taskText = `${formatWeightShort(targetWeight)} кг 3×${targetReps !== null ? Math.round(targetReps) : '—'} RIR${formatRirShort(targetRir)}`;
-      const eqText = eqLevel !== null ? `${formatWeightShort(eqLevel)} кг` : '—';
+      const goalText = formatGoalSublineText(planW, planReps, targetRir);
 
       const mainS1 = document.getElementById(`s1_${idx}`);
       const mainS2 = document.getElementById(`s2_${idx}`);
@@ -1613,8 +1632,10 @@
       document.body.classList.add('modal-open');
       updateFullscreenBounds();
 
+      const disAttr = isLocked ? 'disabled readonly tabindex="-1"' : '';
+
       bodyEl.innerHTML = `
-        <div class="ex-card">
+        <div class="ex-card${isLocked ? ' is-history-locked' : ''}">
           <div class="ex-header">
             <div class="ex-name">
               ${idx + 1}. ${escapeHtml(ex.exercise)}
@@ -1623,7 +1644,7 @@
             <div class="ex-header-right">
               <div class="plan-pill">
                 ${escapeHtml(taskText)}
-                <div class="plan-sub">план. уровень: ${escapeHtml(eqText)}</div>
+                <div class="plan-sub">${escapeHtml(goalText)}</div>
               </div>
               <button
                 type="button"
@@ -1638,26 +1659,29 @@
           <div class="inputs-grid">
             <div class="field">
               <label>Подход 1</label>
-              <input type="number" inputmode="numeric" id="fs_s1_${idx}" value="${escapeHtml(mainS1 ? mainS1.value : '')}" placeholder="${targetReps ?? ''}" oninput="syncWorkoutInputs('fs_', '', ${idx})" />
+              <input type="number" inputmode="numeric" id="fs_s1_${idx}" value="${escapeHtml(mainS1 ? mainS1.value : '')}" placeholder="${targetReps ?? ''}" ${disAttr} oninput="syncWorkoutInputs('fs_', '', ${idx})" />
             </div>
             <div class="field">
               <label>Подход 2</label>
-              <input type="number" inputmode="numeric" id="fs_s2_${idx}" value="${escapeHtml(mainS2 ? mainS2.value : '')}" placeholder="${targetReps ?? ''}" oninput="syncWorkoutInputs('fs_', '', ${idx})" />
+              <input type="number" inputmode="numeric" id="fs_s2_${idx}" value="${escapeHtml(mainS2 ? mainS2.value : '')}" placeholder="${targetReps ?? ''}" ${disAttr} oninput="syncWorkoutInputs('fs_', '', ${idx})" />
             </div>
             <div class="field">
               <label>Подход 3</label>
-              <input type="number" inputmode="numeric" id="fs_s3_${idx}" value="${escapeHtml(mainS3 ? mainS3.value : '')}" placeholder="${targetReps ?? ''}" oninput="syncWorkoutInputs('fs_', '', ${idx})" />
+              <input type="number" inputmode="numeric" id="fs_s3_${idx}" value="${escapeHtml(mainS3 ? mainS3.value : '')}" placeholder="${targetReps ?? ''}" ${disAttr} oninput="syncWorkoutInputs('fs_', '', ${idx})" />
             </div>
             <div class="field">
               <label>RIR</label>
-              <input type="number" step="0.5" inputmode="decimal" id="fs_rir_${idx}" value="${escapeHtml(mainRir ? mainRir.value : '')}" placeholder="2" oninput="syncWorkoutInputs('fs_', '', ${idx})" />
+              <input type="number" step="0.5" inputmode="decimal" id="fs_rir_${idx}" value="${escapeHtml(mainRir ? mainRir.value : '')}" placeholder="2" ${disAttr} oninput="syncWorkoutInputs('fs_', '', ${idx})" />
             </div>
           </div>
 
           <div class="card-actions">
-            <button type="button" class="mini-btn" onclick="fillPlannedBoth(${idx}, '${escapeJs(String(targetReps ?? ''))}')">
-              Подставить план (${escapeHtml(String(targetReps ?? ''))})
-            </button>
+            ${isLocked
+              ? `<span class="history-badge">Просмотр выполненной тренировки — поля заблокированы</span>`
+              : `<button type="button" class="mini-btn" onclick="fillPlannedBoth(${idx}, '${escapeJs(String(targetReps ?? ''))}')">
+                   Подставить план (${escapeHtml(String(targetReps ?? ''))})
+                 </button>`
+            }
           </div>
         </div>
       `;
@@ -2954,6 +2978,7 @@
         }
 
         currentWorkout.factDate = targetDate;
+        currentWorkout.isHistoryReadonly = true;
         renderWorkout(currentWorkout, { preserveDateInput: targetDate, keepCalOpen: calOpen });
         if (fullscreenState && fullscreenState.mode === 'workout') {
           openFullscreenWorkoutExercise(fullscreenState.idx);
@@ -2983,6 +3008,7 @@
           });
         }
         currentWorkout.factDate = targetDate;
+        currentWorkout.isHistoryReadonly = false;
         renderWorkout(currentWorkout, { preserveDateInput: targetDate, keepCalOpen: calOpen });
         if (fullscreenState && fullscreenState.mode === 'workout') {
           openFullscreenWorkoutExercise(fullscreenState.idx);
@@ -3165,35 +3191,30 @@
       calViewMonth = parsedInit.getMonth();
       calOpen = Boolean(opts.keepCalOpen);
 
+      const isHistoryReadonly = Boolean(workout.isHistoryReadonly);
+      const disAttr = isHistoryReadonly ? 'disabled readonly tabindex="-1"' : '';
+
       const cardsHtml = workout.exercises.map((ex, idx) => {
         const planW = toFiniteOrNull(ex.planWeight);
         const planReps = toFiniteOrNull(ex.planReps);
         const corrW = toFiniteOrNull(ex.corrWeight);
         const corrReps = toFiniteOrNull(ex.corrReps);
-        const rawCorrEq = toFiniteOrNull(ex.corrEqWeight);
         const targetRir = toFiniteOrNull(ex.targetRir) ?? 2;
 
         const targetWeight = corrW !== null ? corrW : planW;
         const targetReps = corrReps !== null ? corrReps : planReps;
-        const eqLevel = calcEquivalentAtTargetReps(
-          corrW !== null ? corrW : planW,
-          corrReps !== null ? corrReps : planReps,
-          planReps !== null ? planReps : corrReps,
-          rawCorrEq,
-          targetRir
-        );
 
         const taskText = `${formatWeightShort(targetWeight)} кг 3×${targetReps !== null ? Math.round(targetReps) : '—'} RIR${formatRirShort(targetRir)}`;
-        const eqText = eqLevel !== null ? `${formatWeightShort(eqLevel)} кг` : '—';
+        const goalText = formatGoalSublineText(planW, planReps, targetRir);
 
         return `
-          <div class="ex-card">
+          <div class="ex-card${isHistoryReadonly ? ' is-history-locked' : ''}">
             <div class="ex-header">
               <div class="ex-name">${idx + 1}. ${escapeHtml(ex.exercise)}</div>
               <div class="ex-header-right">
                 <div class="plan-pill">
                   ${escapeHtml(taskText)}
-                  <div class="plan-sub">план. уровень: ${escapeHtml(eqText)}</div>
+                  <div class="plan-sub">${escapeHtml(goalText)}</div>
                 </div>
                 <button
                   type="button"
@@ -3208,26 +3229,29 @@
             <div class="inputs-grid">
               <div class="field">
                 <label>Подход 1</label>
-                <input type="number" inputmode="numeric" id="s1_${idx}" value="${ex.factSet1 ?? ''}" placeholder="${targetReps ?? ''}" />
+                <input type="number" inputmode="numeric" id="s1_${idx}" value="${ex.factSet1 ?? ''}" placeholder="${targetReps ?? ''}" ${disAttr} />
               </div>
               <div class="field">
                 <label>Подход 2</label>
-                <input type="number" inputmode="numeric" id="s2_${idx}" value="${ex.factSet2 ?? ''}" placeholder="${targetReps ?? ''}" />
+                <input type="number" inputmode="numeric" id="s2_${idx}" value="${ex.factSet2 ?? ''}" placeholder="${targetReps ?? ''}" ${disAttr} />
               </div>
               <div class="field">
                 <label>Подход 3</label>
-                <input type="number" inputmode="numeric" id="s3_${idx}" value="${ex.factSet3 ?? ''}" placeholder="${targetReps ?? ''}" />
+                <input type="number" inputmode="numeric" id="s3_${idx}" value="${ex.factSet3 ?? ''}" placeholder="${targetReps ?? ''}" ${disAttr} />
               </div>
               <div class="field">
                 <label>RIR</label>
-                <input type="number" step="0.5" inputmode="decimal" id="rir_${idx}" value="${ex.rir ?? ''}" placeholder="2" />
+                <input type="number" step="0.5" inputmode="decimal" id="rir_${idx}" value="${ex.rir ?? ''}" placeholder="2" ${disAttr} />
               </div>
             </div>
 
             <div class="card-actions">
-              <button type="button" class="mini-btn" onclick="fillPlanned(${idx}, '${escapeJs(String(targetReps ?? ''))}')">
-                Подставить план (${escapeHtml(String(targetReps ?? ''))})
-              </button>
+              ${isHistoryReadonly
+                ? `<span class="history-badge">История выполнена — ввод заблокирован</span>`
+                : `<button type="button" class="mini-btn" onclick="fillPlanned(${idx}, '${escapeJs(String(targetReps ?? ''))}')">
+                     Подставить план (${escapeHtml(String(targetReps ?? ''))})
+                   </button>`
+              }
             </div>
           </div>
         `;
@@ -3237,7 +3261,7 @@
         <div class="workout-meta">
           <div>
             <div class="workout-title">${escapeHtml(workout.split)}</div>
-            <div class="workout-sub">План: ${escapeHtml(formattedPlanDate)}</div>
+            <div class="workout-sub">План: ${escapeHtml(formattedPlanDate)}${isHistoryReadonly ? ' · Архив' : ''}</div>
           </div>
           <div class="badge">${workout.exercises.length} упр.</div>
         </div>
@@ -3290,9 +3314,12 @@
         </div>
 
         ${cardsHtml}
-        <button id="btnSave" class="save-btn" onclick="saveWorkout()">
-          Сохранить тренировку (${escapeHtml(initialFactDate)})
-        </button>
+        ${isHistoryReadonly
+          ? `<button id="btnSave" class="save-btn" disabled>Просмотр истории (сохранение недоступно)</button>`
+          : `<button id="btnSave" class="save-btn" onclick="saveWorkout()">
+               Сохранить тренировку (${escapeHtml(initialFactDate)})
+             </button>`
+        }
       `;
 
       renderCalendarGrid();
@@ -3307,6 +3334,7 @@
     });
 
     function fillPlanned(idx, repsVal) {
+      if (currentWorkout && currentWorkout.isHistoryReadonly) return;
       if (!repsVal || repsVal === '—') return;
       ['s1_', 's2_', 's3_'].forEach(prefix => {
         const el = document.getElementById(prefix + idx);
@@ -3317,6 +3345,7 @@
     }
 
     function fillPlannedBoth(idx, repsVal) {
+      if (currentWorkout && currentWorkout.isHistoryReadonly) return;
       fillPlanned(idx, repsVal);
       if (!repsVal || repsVal === '—') return;
       ['fs_s1_', 'fs_s2_', 'fs_s3_'].forEach(prefix => {
@@ -3328,7 +3357,7 @@
     }
 
     async function saveWorkout() {
-      if (!currentWorkout) return;
+      if (!currentWorkout || currentWorkout.isHistoryReadonly) return;
 
       if (fullscreenState && fullscreenState.mode === 'workout') {
         syncWorkoutInputs('fs_', '', fullscreenState.idx);
