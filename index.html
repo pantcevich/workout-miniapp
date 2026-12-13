@@ -41,6 +41,10 @@
       --sidebar-w: 248px;
     }
 
+    html, body {
+      overscroll-behavior-y: contain;
+    }
+
     body {
       margin: 0;
       padding: 0 0 calc(14px + env(safe-area-inset-bottom));
@@ -1597,7 +1601,7 @@
   <header id="stickyTopShell" class="sticky-top-shell">
     <div class="sticky-top-inner">
       <div class="top-tabs" role="tablist" aria-label="Разделы приложения">
-        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v35</span>
+        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v36</span>
         <button
           id="tabAnalytics"
           type="button"
@@ -1703,6 +1707,19 @@
     </div>
   </div>
 
+  <div id="draftRefreshModalBackdrop" class="info-modal-backdrop" onclick="handleDraftRefreshBackdropClick(event)">
+    <div class="incomplete-modal" role="dialog" aria-modal="true" aria-labelledby="draftRefreshModalTitle">
+      <h3 id="draftRefreshModalTitle" class="incomplete-modal-title">Есть несохранённые данные тренировки</h3>
+      <p id="draftRefreshModalDesc" class="incomplete-modal-desc">
+        Вы уже ввели значения в текущей тренировке. При обновлении несохранённые поля могут быть перезаписаны. Что сделать?
+      </p>
+      <div class="confirm-modal-footer">
+        <button type="button" class="confirm-btn-back" onclick="cancelDraftRefresh()">Оставить черновик</button>
+        <button type="button" class="confirm-btn-save" style="background:#ef4444;border-color:rgba(239,68,68,0.65)" onclick="confirmDraftRefresh()">Обновить</button>
+      </div>
+    </div>
+  </div>
+
   <div id="infoModalBackdrop" class="info-modal-backdrop" onclick="handleBackdropClick(event)">
     <div class="info-modal" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
       <h3 id="infoModalTitle" class="info-modal-title"></h3>
@@ -1774,6 +1791,9 @@
     let currentWorkout = null;
     let pendingIncompleteWorkout = null;
     let dismissedIncompleteKey = '';
+    const DRAFT_STORAGE_PREFIX = 'workout_draft_v36_';
+    let pendingRefreshForce = null;
+    let draftListenersAttached = false;
     let workoutLoading = false;
     let calViewYear = new Date().getFullYear();
     let calViewMonth = new Date().getMonth();
@@ -1796,6 +1816,202 @@
       const availH = Math.max(200, Math.floor((rect.height || window.innerHeight) - padV));
       document.documentElement.style.setProperty('--fs-avail-w', `${availW}px`);
       document.documentElement.style.setProperty('--fs-avail-h', `${availH}px`);
+    }
+
+    function getWorkoutDraftKey(workout) {
+      if (!workout) return '';
+      const split = String(workout.split || '').trim();
+      const planDate = formatDateToDDMMYYYY(workout.planDate || '');
+      const modeTag = workout.isEditingHistory ? 'edit' : 'plan';
+      const origFact = workout.isEditingHistory ? formatDateToDDMMYYYY(workout.originalFactDate || workout.factDate || '') : '';
+      return `${DRAFT_STORAGE_PREFIX}${split}__${planDate}__${modeTag}__${origFact}`;
+    }
+
+    function captureWorkoutDraft(workout = currentWorkout) {
+      const key = getWorkoutDraftKey(workout);
+      if (!key || !workout || !Array.isArray(workout.exercises)) return null;
+      if (workout.isHistoryReadonly) return null;
+
+      if (fullscreenState && fullscreenState.mode === 'workout') {
+        syncWorkoutInputs('fs_', '', fullscreenState.idx);
+      }
+
+      const dateInput = document.getElementById('factDateInput');
+      const factDate = dateInput ? dateInput.value.trim() : formatDateToDDMMYYYY(workout.factDate || workout.todayDate);
+
+      const rows = workout.exercises.map((ex, idx) => {
+        const s1El = document.getElementById('s1_' + idx);
+        const s2El = document.getElementById('s2_' + idx);
+        const s3El = document.getElementById('s3_' + idx);
+        const rirEl = document.getElementById('rir_' + idx);
+        return {
+          exercise: ex.exercise,
+          s1: s1El ? s1El.value : String(ex.factSet1 ?? ''),
+          s2: s2El ? s2El.value : String(ex.factSet2 ?? ''),
+          s3: s3El ? s3El.value : String(ex.factSet3 ?? ''),
+          rir: rirEl ? rirEl.value : String(ex.rir ?? '')
+        };
+      });
+
+      const payload = {
+        key,
+        split: workout.split,
+        planDate: formatDateToDDMMYYYY(workout.planDate || ''),
+        factDate,
+        defaultFactDate: formatDateToDDMMYYYY(workout.factDate || workout.todayDate),
+        updatedAt: Date.now(),
+        rows
+      };
+
+      try {
+        localStorage.setItem(key, JSON.stringify(payload));
+      } catch (_) {}
+      return payload;
+    }
+
+    function readWorkoutDraft(workout) {
+      const key = getWorkoutDraftKey(workout);
+      if (!key) return null;
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.rows)) return null;
+        return parsed;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function clearWorkoutDraft(workout) {
+      const key = getWorkoutDraftKey(workout);
+      if (!key) return;
+      try {
+        localStorage.removeItem(key);
+      } catch (_) {}
+    }
+
+    function hasDraftValues(draft) {
+      if (!draft || !Array.isArray(draft.rows)) return false;
+      const hasAnySetOrRir = draft.rows.some(r =>
+        String(r.s1 ?? '').trim() !== '' ||
+        String(r.s2 ?? '').trim() !== '' ||
+        String(r.s3 ?? '').trim() !== '' ||
+        String(r.rir ?? '').trim() !== ''
+      );
+      if (hasAnySetOrRir) return true;
+      const fDate = String(draft.factDate || '').trim();
+      const defDate = String(draft.defaultFactDate || '').trim();
+      return Boolean(fDate && defDate && fDate !== defDate);
+    }
+
+    function applyDraftToWorkout(workout, draft) {
+      if (!workout || !Array.isArray(workout.exercises) || !draft || !Array.isArray(draft.rows)) {
+        return { workout, restoredCount: 0, restoredFactDate: '' };
+      }
+      let restoredCount = 0;
+      const mergedExercises = workout.exercises.map((ex, idx) => {
+        const saved = draft.rows[idx] || draft.rows.find(r => r && r.exercise === ex.exercise);
+        if (!saved) return ex;
+        const s1 = String(saved.s1 ?? '').trim();
+        const s2 = String(saved.s2 ?? '').trim();
+        const s3 = String(saved.s3 ?? '').trim();
+        const rir = String(saved.rir ?? '').trim();
+        if (s1 !== '' || s2 !== '' || s3 !== '' || rir !== '') {
+          restoredCount++;
+        }
+        return {
+          ...ex,
+          factSet1: s1 !== '' ? s1 : (ex.factSet1 ?? ''),
+          factSet2: s2 !== '' ? s2 : (ex.factSet2 ?? ''),
+          factSet3: s3 !== '' ? s3 : (ex.factSet3 ?? ''),
+          rir: rir !== '' ? rir : (ex.rir ?? '')
+        };
+      });
+
+      const restoredFactDate = draft.factDate && isValidDDMMYYYY(draft.factDate)
+        ? draft.factDate
+        : (draft.factDate || '');
+
+      return {
+        workout: {
+          ...workout,
+          exercises: mergedExercises
+        },
+        restoredCount,
+        restoredFactDate
+      };
+    }
+
+    function attachDraftListenersOnce() {
+      if (draftListenersAttached) return;
+      draftListenersAttached = true;
+      const area = document.getElementById('workoutArea');
+      const fsContent = document.getElementById('fsContent');
+      const handler = (e) => {
+        const t = e.target;
+        if (!t || !currentWorkout || currentWorkout.isHistoryReadonly) return;
+        if (
+          t.id === 'factDateInput' ||
+          /^s[123]_\d+$/.test(t.id) ||
+          /^rir_\d+$/.test(t.id) ||
+          /^fs_s[123]_\d+$/.test(t.id) ||
+          /^fs_rir_\d+$/.test(t.id)
+        ) {
+          captureWorkoutDraft(currentWorkout);
+        }
+      };
+      if (area) {
+        area.addEventListener('input', handler);
+        area.addEventListener('change', handler);
+      }
+      if (fsContent) {
+        fsContent.addEventListener('input', handler);
+        fsContent.addEventListener('change', handler);
+      }
+      window.addEventListener('beforeunload', () => {
+        if (currentWorkout && !currentWorkout.isHistoryReadonly) {
+          captureWorkoutDraft(currentWorkout);
+        }
+      });
+    }
+
+    function openDraftRefreshModal(forceRefresh) {
+      pendingRefreshForce = forceRefresh;
+      const backdrop = document.getElementById('draftRefreshModalBackdrop');
+      if (backdrop) backdrop.classList.add('open');
+    }
+
+    function closeDraftRefreshModal() {
+      const backdrop = document.getElementById('draftRefreshModalBackdrop');
+      if (backdrop) backdrop.classList.remove('open');
+    }
+
+    function cancelDraftRefresh() {
+      pendingRefreshForce = null;
+      closeDraftRefreshModal();
+      const btn = document.getElementById('btnToday');
+      if (btn) btn.disabled = false;
+      if (currentWorkout && !currentWorkout.isHistoryReadonly) {
+        captureWorkoutDraft(currentWorkout);
+      }
+      setStatus('Черновик сохранён — обновление отменено', 'ok');
+    }
+
+    function handleDraftRefreshBackdropClick(e) {
+      if (e.target && e.target.id === 'draftRefreshModalBackdrop') {
+        cancelDraftRefresh();
+      }
+    }
+
+    async function confirmDraftRefresh() {
+      const forceVal = pendingRefreshForce !== null ? pendingRefreshForce : true;
+      pendingRefreshForce = null;
+      closeDraftRefreshModal();
+      if (currentWorkout) {
+        clearWorkoutDraft(currentWorkout);
+      }
+      await loadTodayWorkout(forceVal, { skipDraftCheck: true });
     }
 
     function getIncompleteKey(inc) {
@@ -3545,9 +3761,17 @@
       handleWorkoutDateSelected(todayStr);
     }
 
-    async function loadTodayWorkout(forceRefresh = true) {
+    async function loadTodayWorkout(forceRefresh = true, opts = {}) {
       if (workoutLoading) return;
       if (currentWorkout && !forceRefresh) return;
+
+      if (forceRefresh && !opts.skipDraftCheck && currentWorkout && !currentWorkout.isHistoryReadonly) {
+        const snap = captureWorkoutDraft(currentWorkout);
+        if (hasDraftValues(snap)) {
+          openDraftRefreshModal(forceRefresh);
+          return;
+        }
+      }
 
       const btn = document.getElementById('btnToday');
       workoutLoading = true;
@@ -3575,12 +3799,27 @@
           return;
         }
 
-        currentWorkout = data.workout;
-        calOpen = false;
-        renderWorkout(currentWorkout);
-        if (btn) btn.textContent = 'Обновить тренировку';
-        const formattedPlan = formatDateToDDMMYYYY(currentWorkout.planDate);
-        setStatus(`Загружена: ${currentWorkout.split} (план: ${formattedPlan})`, 'ok');
+        const existingDraft = readWorkoutDraft(data.workout);
+        const hasSaved = hasDraftValues(existingDraft);
+        if (hasSaved) {
+          const applied = applyDraftToWorkout(data.workout, existingDraft);
+          currentWorkout = applied.workout;
+          calOpen = false;
+          renderWorkout(currentWorkout, {
+            preserveDateInput: applied.restoredFactDate || undefined
+          });
+          if (btn) btn.textContent = 'Обновить тренировку';
+          const formattedPlan = formatDateToDDMMYYYY(currentWorkout.planDate);
+          setStatus(`Восстановлен черновик (${applied.restoredCount} упр.): ${currentWorkout.split} (план: ${formattedPlan})`, 'ok');
+        } else {
+          currentWorkout = data.workout;
+          calOpen = false;
+          renderWorkout(currentWorkout);
+          if (btn) btn.textContent = 'Обновить тренировку';
+          const formattedPlan = formatDateToDDMMYYYY(currentWorkout.planDate);
+          setStatus(`Загружена: ${currentWorkout.split} (план: ${formattedPlan})`, 'ok');
+        }
+        attachDraftListenersOnce();
         if (data.pendingIncompleteWorkout) {
           openIncompleteWorkoutModal(data.pendingIncompleteWorkout);
         }
@@ -3770,6 +4009,7 @@
       });
       const rirEl = document.getElementById('rir_' + idx);
       if (rirEl && rirEl.value === '') rirEl.value = '2';
+      captureWorkoutDraft(currentWorkout);
     }
 
     function fillPlannedBoth(idx, repsVal) {
@@ -3782,6 +4022,7 @@
       });
       const fsRirEl = document.getElementById('fs_rir_' + idx);
       if (fsRirEl && fsRirEl.value === '') fsRirEl.value = '2';
+      captureWorkoutDraft(currentWorkout);
     }
 
     function enableWorkoutEditing() {
@@ -3858,6 +4099,7 @@
           throw new Error('Строки тренировки не найдены на листе «Тренировки» для обновления');
         }
         const savedDateDisplay = formatDateToDDMMYYYY(data.factDate || factDate);
+        clearWorkoutDraft(currentWorkout);
         closeFullscreenExercise();
         currentWorkout = null;
         document.getElementById('workoutArea').innerHTML = '';
