@@ -26,6 +26,7 @@
       --border: #334155;
       --line-plan: #38bdf8;
       --line-corr: #f59e0b;
+      --line-fact: #22c55e;
       --fs-avail-w: 100vw;
       --fs-avail-h: 100dvh;
     }
@@ -636,7 +637,7 @@
       margin: 0;
     }
 
-    .fs-split-tag {
+    .fs-meta-pill {
       font-size: 11px;
       font-weight: 700;
       color: #93c5fd;
@@ -645,6 +646,18 @@
       border-radius: 999px;
       padding: 2px 8px;
       white-space: nowrap;
+    }
+
+    .fs-date-pill {
+      font-size: 12px;
+      font-weight: 700;
+      color: #f8fafc;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 9px;
+      white-space: nowrap;
+      letter-spacing: 0.2px;
     }
 
     .fs-collapse-btn {
@@ -672,28 +685,6 @@
 
     .fs-collapse-btn:active {
       transform: scale(0.96);
-    }
-
-    .legend-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin: 8px 0 8px;
-      font-size: 11px;
-      color: #cbd5e1;
-    }
-
-    .legend-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .legend-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 999px;
-      display: inline-block;
     }
 
     .chart-wrap {
@@ -727,14 +718,6 @@
       gap: 8px;
     }
 
-    .chart-date-label {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-    }
-
     .plan-compare-grid {
       display: grid;
       grid-template-columns: 1fr;
@@ -753,7 +736,37 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
+    }
+
+    .stat-title-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .series-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      flex: 0 0 auto;
+      display: inline-block;
+    }
+
+    .series-dot-plan {
+      background: var(--line-plan);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22);
+    }
+
+    .series-dot-corr {
+      background: var(--line-corr);
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
+    }
+
+    .series-dot-fact {
+      background: var(--line-fact);
+      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.22);
     }
 
     .stat-label {
@@ -828,7 +841,7 @@
     .fs-body {
       flex: 1 1 auto;
       min-height: 0;
-      padding: 10px;
+      padding: 8px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -919,13 +932,13 @@
       width: 100%;
       height: 100%;
       margin: 0;
-      padding: 12px 14px;
+      padding: 10px 12px;
       border-radius: 14px;
       min-height: 0;
       display: flex;
       flex-direction: column;
       overflow-y: auto;
-      gap: 8px;
+      gap: 7px;
     }
 
     .fullscreen-overlay.fs-mode-analytics .chart-card-head {
@@ -937,23 +950,9 @@
       font-size: 16px;
     }
 
-    .fullscreen-overlay.fs-mode-analytics .chart-date-bar {
-      flex: 0 0 auto;
-      margin-top: 0;
-      padding: 8px 12px;
-      font-size: 14px;
-    }
-
-    .fullscreen-overlay.fs-mode-analytics .legend-row {
-      flex: 0 0 auto;
-      margin: 0;
-      gap: 10px;
-      font-size: 11px;
-    }
-
     .fullscreen-overlay.fs-mode-analytics .chart-wrap {
       flex: 1 1 auto;
-      min-height: 95px;
+      min-height: 110px;
       padding: 6px;
       display: flex;
       flex-direction: column;
@@ -963,7 +962,7 @@
       flex: 1 1 auto;
       width: 100%;
       height: 100%;
-      min-height: 85px;
+      min-height: 98px;
     }
 
     .fullscreen-overlay.fs-mode-analytics .plan-compare-grid {
@@ -973,7 +972,7 @@
     }
 
     .fullscreen-overlay.fs-mode-analytics .stat-box {
-      padding: 10px 12px;
+      padding: 9px 12px;
       border-radius: 12px;
     }
 
@@ -988,21 +987,12 @@
 
     @media (max-height: 540px) {
       .fs-body {
-        padding: 6px 8px;
+        padding: 5px 7px;
       }
 
       .fullscreen-overlay.fs-mode-analytics .chart-card {
         padding: 8px 10px;
         gap: 5px;
-      }
-
-      .fullscreen-overlay.fs-mode-analytics .chart-date-bar {
-        padding: 5px 10px;
-        font-size: 12px;
-      }
-
-      .fullscreen-overlay.fs-mode-analytics .legend-row {
-        font-size: 10px;
       }
 
       .fullscreen-overlay.fs-mode-analytics .plan-compare-grid {
@@ -1312,7 +1302,7 @@
           <div class="ex-header">
             <div class="ex-name">
               ${idx + 1}. ${escapeHtml(ex.exercise)}
-              <span class="fs-split-tag">${escapeHtml(splitLabel)}</span>
+              <span class="fs-meta-pill">${escapeHtml(splitLabel)}</span>
             </div>
             <div class="ex-header-right">
               <div class="plan-pill">
@@ -1377,7 +1367,8 @@
           <div class="chart-card-head">
             <div class="chart-card-title-wrap">
               <h3 class="chart-card-title">${idx + 1}. ${escapeHtml(sourceInst.exercise)}</h3>
-              <span class="fs-split-tag">${escapeHtml(splitLabel)}</span>
+              <span class="fs-meta-pill">${escapeHtml(splitLabel)}</span>
+              <span id="chartDateVal_fs" class="fs-date-pill">—</span>
             </div>
             <button
               type="button"
@@ -1388,16 +1379,6 @@
             >✕</button>
           </div>
 
-          <div id="chartDateBox_fs" class="chart-date-bar">
-            <span class="chart-date-label">Дата</span>
-            <span id="chartDateVal_fs">—</span>
-          </div>
-
-          <div class="legend-row">
-            <span class="legend-item"><i class="legend-dot" style="background: var(--line-plan);"></i>Целевой уровень (жёсткий план, кг)</span>
-            <span class="legend-item"><i class="legend-dot" style="background: var(--line-corr);"></i>Планируемый уровень (эквивалент, кг)</span>
-          </div>
-
           <div class="chart-wrap">
             <canvas id="progressCanvas_fs" class="chart-canvas"></canvas>
           </div>
@@ -1405,21 +1386,30 @@
           <div class="plan-compare-grid">
             <div class="stat-box">
               <div class="stat-header">
-                <span class="stat-label">Жёсткий план</span>
+                <div class="stat-title-group">
+                  <span class="series-dot series-dot-plan" aria-hidden="true"></span>
+                  <span class="stat-label">Жёсткий план</span>
+                </div>
                 <button type="button" class="help-btn" title="Что означает жёсткий план" onclick="openInfoModal('hardPlan')">?</button>
               </div>
               <div id="statHardPlan_fs" class="stat-val">—</div>
             </div>
             <div class="stat-box">
               <div class="stat-header">
-                <span class="stat-label">Корр. план и планируемый уровень</span>
+                <div class="stat-title-group">
+                  <span class="series-dot series-dot-corr" aria-hidden="true"></span>
+                  <span class="stat-label">Корр. план и планируемый уровень</span>
+                </div>
                 <button type="button" class="help-btn" title="Как рассчитывается эквивалент и планируемый уровень" onclick="openInfoModal('corrPlan')">?</button>
               </div>
               <div id="statCorrPlan_fs" class="stat-val">—</div>
             </div>
             <div id="statFactBox_fs" class="stat-box stat-box-fact">
               <div class="stat-header">
-                <span class="stat-label">Фактически выполненная нагрузка</span>
+                <div class="stat-title-group">
+                  <span class="series-dot series-dot-fact" aria-hidden="true"></span>
+                  <span class="stat-label">Фактически выполненная нагрузка</span>
+                </div>
                 <button type="button" class="help-btn" title="О блоке фактически выполненной нагрузки" onclick="openInfoModal('factLoad')">?</button>
               </div>
               <div id="statFactLoad_fs" class="stat-val stat-val-placeholder">Будет добавлено вместе с графиком факта</div>
@@ -1800,6 +1790,7 @@
             <div class="chart-card-head">
               <div class="chart-card-title-wrap">
                 <h3 class="chart-card-title">${idx + 1}. ${escapeHtml(ex.exercise)}</h3>
+                <span id="chartDateVal_${idx}" class="fs-date-pill">—</span>
               </div>
               <button
                 type="button"
@@ -1810,16 +1801,6 @@
               >${EXPAND_SVG}</button>
             </div>
 
-            <div id="chartDateBox_${idx}" class="chart-date-bar">
-              <span class="chart-date-label">Дата</span>
-              <span id="chartDateVal_${idx}">—</span>
-            </div>
-
-            <div class="legend-row">
-              <span class="legend-item"><i class="legend-dot" style="background: var(--line-plan);"></i>Целевой уровень (жёсткий план, кг)</span>
-              <span class="legend-item"><i class="legend-dot" style="background: var(--line-corr);"></i>Планируемый уровень (эквивалент, кг)</span>
-            </div>
-
             <div class="chart-wrap">
               <canvas id="progressCanvas_${idx}" class="chart-canvas"></canvas>
             </div>
@@ -1827,21 +1808,30 @@
             <div class="plan-compare-grid">
               <div class="stat-box">
                 <div class="stat-header">
-                  <span class="stat-label">Жёсткий план</span>
+                  <div class="stat-title-group">
+                    <span class="series-dot series-dot-plan" aria-hidden="true"></span>
+                    <span class="stat-label">Жёсткий план</span>
+                  </div>
                   <button type="button" class="help-btn" title="Что означает жёсткий план" onclick="openInfoModal('hardPlan')">?</button>
                 </div>
                 <div id="statHardPlan_${idx}" class="stat-val">—</div>
               </div>
               <div class="stat-box">
                 <div class="stat-header">
-                  <span class="stat-label">Корр. план и планируемый уровень</span>
+                  <div class="stat-title-group">
+                    <span class="series-dot series-dot-corr" aria-hidden="true"></span>
+                    <span class="stat-label">Корр. план и планируемый уровень</span>
+                  </div>
                   <button type="button" class="help-btn" title="Как рассчитывается эквивалент и планируемый уровень" onclick="openInfoModal('corrPlan')">?</button>
                 </div>
                 <div id="statCorrPlan_${idx}" class="stat-val">—</div>
               </div>
               <div id="statFactBox_${idx}" class="stat-box stat-box-fact">
                 <div class="stat-header">
-                  <span class="stat-label">Фактически выполненная нагрузка</span>
+                  <div class="stat-title-group">
+                    <span class="series-dot series-dot-fact" aria-hidden="true"></span>
+                    <span class="stat-label">Фактически выполненная нагрузка</span>
+                  </div>
                   <button type="button" class="help-btn" title="О блоке фактически выполненной нагрузки" onclick="openInfoModal('factLoad')">?</button>
                 </div>
                 <div id="statFactLoad_${idx}" class="stat-val stat-val-placeholder">Будет добавлено вместе с графиком факта</div>
@@ -1877,10 +1867,10 @@
       const hardEl = document.getElementById(`statHardPlan_${inst.idx}`);
       const corrEl = document.getElementById(`statCorrPlan_${inst.idx}`);
       const factEl = document.getElementById(`statFactLoad_${inst.idx}`);
-      if (!dateValEl || !hardEl || !corrEl) return;
+      if (!hardEl || !corrEl) return;
 
       if (!inst.points.length || inst.activeIndex < 0) {
-        dateValEl.textContent = '—';
+        if (dateValEl) dateValEl.textContent = '—';
         hardEl.textContent = '—';
         corrEl.textContent = '—';
         if (factEl) {
@@ -1891,7 +1881,7 @@
       }
 
       const pt = inst.points[inst.activeIndex] || inst.points[inst.points.length - 1];
-      dateValEl.textContent = pt.date || '—';
+      if (dateValEl) dateValEl.textContent = pt.date || '—';
       hardEl.textContent = formatHardPlanText(pt);
       corrEl.textContent = formatCorrPlanText(pt);
       if (factEl) {
@@ -1937,10 +1927,10 @@
         return;
       }
 
-      const padLeft = 42;
-      const padRight = 16;
+      const padLeft = 40;
+      const padRight = 12;
       const padTop = 14;
-      const padBottom = 28;
+      const padBottom = 26;
       const plotW = Math.max(40, width - padLeft - padRight);
       const plotH = Math.max(36, height - padTop - padBottom);
 
@@ -2084,8 +2074,8 @@
       function pickByClientX(clientX) {
         if (!inst.points.length) return;
         const rect = canvas.getBoundingClientRect();
-        const padLeft = 42;
-        const padRight = 16;
+        const padLeft = 40;
+        const padRight = 12;
         const plotW = Math.max(40, rect.width - padLeft - padRight);
         const relX = Math.max(0, Math.min(plotW, clientX - rect.left - padLeft));
         const count = inst.points.length;
