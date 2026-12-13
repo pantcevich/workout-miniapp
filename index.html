@@ -1671,7 +1671,7 @@
   <header id="stickyTopShell" class="sticky-top-shell">
     <div class="sticky-top-inner">
       <div class="top-tabs" role="tablist" aria-label="Разделы приложения">
-        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v40</span>
+        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v41</span>
         <button
           id="tabAnalytics"
           type="button"
@@ -1792,7 +1792,7 @@
           style="background:#ef4444;border-color:rgba(239,68,68,0.65)"
           data-hold-ms="4000"
           data-default-label="Удалить черновик"
-          data-holding-prefix="Удалить черновик"
+          data-holding-mode="countdown-only"
         ><span class="hold-fill"></span><span class="hold-label">Удалить черновик</span></button>
       </div>
     </div>
@@ -2093,6 +2093,11 @@
         setTimeout(() => { completed = false; }, 250);
       };
 
+      const holdingMode = btn.dataset.holdingMode || 'suffix';
+      const formatHoldLabel = (sec) => holdingMode === 'countdown-only'
+        ? `Удерживайте ${sec} с`
+        : `${holdingPrefix} (удерживайте ${sec} с)`;
+
       const step = (now) => {
         if (!startTs || completed) return;
         const elapsed = now - startTs;
@@ -2100,7 +2105,7 @@
         const remSec = Math.max(1, Math.ceil(remainingMs / 1000));
         const pct = Math.min(100, (elapsed / durationMs) * 100);
         if (fillEl) fillEl.style.width = pct.toFixed(1) + '%';
-        if (labelEl) labelEl.textContent = `${holdingPrefix} (удерживайте ${remSec} с)`;
+        if (labelEl) labelEl.textContent = formatHoldLabel(remSec);
         if (elapsed >= durationMs) {
           finishHold();
           return;
@@ -2115,7 +2120,7 @@
         activePointerId = pointerId;
         startTs = performance.now();
         const initSec = Math.max(1, Math.ceil(durationMs / 1000));
-        if (labelEl) labelEl.textContent = `${holdingPrefix} (удерживайте ${initSec} с)`;
+        if (labelEl) labelEl.textContent = formatHoldLabel(initSec);
         rafId = requestAnimationFrame(step);
       };
 
@@ -4212,12 +4217,13 @@
                class="clear-workout-btn hold-action-btn"
                data-hold-ms="4000"
                data-default-label="Очистить тренировку"
-               data-holding-prefix="Очистить тренировку"
+               data-holding-mode="countdown-only"
              ><span class="hold-fill"></span><span class="hold-label">Очистить тренировку</span></button>`
         }
       `;
 
       renderCalendarGrid();
+      bindHoldButton('btnClearWorkout', () => clearCurrentWorkoutFields());
     }
 
     document.addEventListener('click', (e) => {
