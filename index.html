@@ -1377,6 +1377,82 @@
       }
     }
 
+        .incomplete-modal {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+    }
+
+    .incomplete-modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0 0 8px;
+      color: #fde68a;
+    }
+
+    .incomplete-modal-desc {
+      font-size: 13px;
+      color: #e2e8f0;
+      line-height: 1.45;
+      margin: 0 0 12px;
+    }
+
+    .incomplete-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .choice-btn {
+      width: 100%;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.35;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .choice-btn:hover {
+      background: #334155;
+      border-color: #64748b;
+    }
+
+    .choice-btn-skip {
+      border-color: rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.12);
+      color: #fca5a5;
+    }
+
+    .choice-btn-plan {
+      border-color: rgba(59, 130, 246, 0.45);
+      background: rgba(59, 130, 246, 0.14);
+      color: #93c5fd;
+    }
+
+    .choice-btn-actual {
+      border-color: rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+    }
+
+    .incomplete-subnote {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 400;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
     .info-modal-backdrop {
       position: fixed;
       inset: 0;
@@ -1434,7 +1510,7 @@
   <header id="stickyTopShell" class="sticky-top-shell">
     <div class="sticky-top-inner">
       <div class="top-tabs" role="tablist" aria-label="Разделы приложения">
-        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v31</span>
+        <span id="appVersionBadge" class="app-version-badge" title="Версия приложения">v32</span>
         <button
           id="tabAnalytics"
           type="button"
@@ -1507,6 +1583,27 @@
     </div>
   </div>
 
+    <div id="incompleteModalBackdrop" class="info-modal-backdrop" onclick="handleIncompleteBackdropClick(event)">
+    <div class="incomplete-modal" role="dialog" aria-modal="true" aria-labelledby="incompleteModalTitle">
+      <h3 id="incompleteModalTitle" class="incomplete-modal-title">Найдена тренировка без заполненных подходов</h3>
+      <p id="incompleteModalDesc" class="incomplete-modal-desc"></p>
+      <div class="incomplete-actions">
+        <button type="button" id="btnIncompleteSkip" class="choice-btn choice-btn-skip" onclick="resolveIncompleteWorkout('skip')">
+          1. Пропустить тренировку (записать 0 в подходах и RIR)
+          <span class="incomplete-subnote">Запишет 0 во всех подходах и RIR для сохранения последовательности плана</span>
+        </button>
+        <button type="button" id="btnIncompletePlan" class="choice-btn choice-btn-plan" onclick="resolveIncompleteWorkout('plan')">
+          2. Заполнить значениями по скорректированному плану
+          <span class="incomplete-subnote">Подставит плановые/скорректированные повторения и RIR = 2</span>
+        </button>
+        <button type="button" id="btnIncompleteActual" class="choice-btn choice-btn-actual" onclick="resolveIncompleteWorkout('actual')">
+          3. Вписать фактически выполненные подходы
+          <span class="incomplete-subnote">Откроет форму этой тренировки с указанной факт датой для ручного ввода</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div id="infoModalBackdrop" class="info-modal-backdrop" onclick="handleBackdropClick(event)">
     <div class="info-modal" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
       <h3 id="infoModalTitle" class="info-modal-title"></h3>
@@ -1576,6 +1673,8 @@
 
     let activeTab = 'analytics';
     let currentWorkout = null;
+    let pendingIncompleteWorkout = null;
+    let dismissedIncompleteKey = '';
     let workoutLoading = false;
     let calViewYear = new Date().getFullYear();
     let calViewMonth = new Date().getMonth();
@@ -1598,6 +1697,144 @@
       const availH = Math.max(200, Math.floor((rect.height || window.innerHeight) - padV));
       document.documentElement.style.setProperty('--fs-avail-w', `${availW}px`);
       document.documentElement.style.setProperty('--fs-avail-h', `${availH}px`);
+    }
+
+    function getIncompleteKey(inc) {
+      if (!inc) return '';
+      return `${inc.planDate || ''}__${inc.factDate || ''}__${inc.split || ''}`;
+    }
+
+    function openIncompleteWorkoutModal(inc) {
+      if (!inc || !Array.isArray(inc.exercises) || !inc.exercises.length) return;
+      const key = getIncompleteKey(inc);
+      if (dismissedIncompleteKey && dismissedIncompleteKey === key) return;
+      pendingIncompleteWorkout = inc;
+
+      const descEl = document.getElementById('incompleteModalDesc');
+      const backdrop = document.getElementById('incompleteModalBackdrop');
+      if (!descEl || !backdrop) return;
+
+      const fDate = formatDateToDDMMYYYY(inc.factDate);
+      const pDate = inc.planDate ? formatDateToDDMMYYYY(inc.planDate) : '—';
+      descEl.textContent = `Для тренировки «${inc.split}» (факт дата: ${fDate}, план: ${pDate}) указана дата, но не заполнены подходы (${inc.exercises.length} упр.). Выберите, как обработать запись:`;
+      backdrop.classList.add('open');
+    }
+
+    function closeIncompleteWorkoutModal(markDismissed = false) {
+      if (markDismissed && pendingIncompleteWorkout) {
+        dismissedIncompleteKey = getIncompleteKey(pendingIncompleteWorkout);
+      }
+      const backdrop = document.getElementById('incompleteModalBackdrop');
+      if (backdrop) backdrop.classList.remove('open');
+    }
+
+    function handleIncompleteBackdropClick(e) {
+      if (e.target && e.target.id === 'incompleteModalBackdrop') {
+        closeIncompleteWorkoutModal(true);
+      }
+    }
+
+    async function resolveIncompleteWorkout(mode) {
+      const inc = pendingIncompleteWorkout;
+      if (!inc || !Array.isArray(inc.exercises)) {
+        closeIncompleteWorkoutModal(false);
+        return;
+      }
+
+      const fDate = formatDateToDDMMYYYY(inc.factDate);
+      closeIncompleteWorkoutModal(false);
+      pendingIncompleteWorkout = null;
+
+      if (mode === 'actual') {
+        dismissedIncompleteKey = getIncompleteKey(inc);
+        currentWorkout = {
+          planDate: inc.planDate || '',
+          factDate: fDate,
+          originalFactDate: fDate,
+          split: inc.split,
+          todayDate: inc.todayDate || getTodayDDMMYYYY(),
+          isHistoryReadonly: false,
+          isEditingHistory: true,
+          exercises: inc.exercises.map(ex => ({
+            ...ex,
+            factSet1: '',
+            factSet2: '',
+            factSet3: '',
+            rir: ''
+          }))
+        };
+        renderWorkout(currentWorkout, { preserveDateInput: fDate, keepCalOpen: false });
+        setStatus(`Заполните фактические подходы и RIR для «${inc.split}» за ${fDate}`, 'ok');
+        return;
+      }
+
+      const updates = inc.exercises.map(ex => {
+        if (mode === 'skip') {
+          return {
+            rowIndex: ex.rowIndex,
+            exercise: ex.exercise,
+            split: inc.split,
+            factDate: fDate,
+            originalFactDate: fDate,
+            isUpdate: false,
+            factSet1: 0,
+            factSet2: 0,
+            factSet3: 0,
+            rir: 0
+          };
+        }
+
+        const corrReps = toFiniteOrNull(ex.corrReps);
+        const planReps = toFiniteOrNull(ex.planReps);
+        const targetReps = corrReps !== null ? Math.round(corrReps) : (planReps !== null ? Math.round(planReps) : 0);
+        return {
+          rowIndex: ex.rowIndex,
+          exercise: ex.exercise,
+          split: inc.split,
+          factDate: fDate,
+          originalFactDate: fDate,
+          isUpdate: false,
+          factSet1: targetReps,
+          factSet2: targetReps,
+          factSet3: targetReps,
+          rir: 2
+        };
+      });
+
+      const btnSave = document.getElementById('btnSave');
+      if (btnSave) btnSave.disabled = true;
+      setStatus(
+        mode === 'skip'
+          ? `Записываю 0 в подходы и RIR для «${inc.split}» (${fDate})...`
+          : `Записываю значения по плану для «${inc.split}» (${fDate})...`
+      );
+
+      try {
+        const resp = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'saveWorkout',
+            token: API_TOKEN,
+            factDate: fDate,
+            isUpdate: false,
+            updates: updates
+          })
+        });
+
+        const data = await resp.json();
+        if (!data.ok) {
+          throw new Error(data.error || 'Ошибка сохранения');
+        }
+
+        analyticsData = null;
+        dismissedIncompleteKey = '';
+        setStatus(`Обновлено строк: ${data.savedCount} (${fDate}). Обновляю очередь тренировок...`, 'ok');
+        await loadTodayWorkout(true);
+      } catch (err) {
+        setStatus('Ошибка сохранения: ' + err.message, 'err');
+        if (btnSave) btnSave.disabled = false;
+      }
     }
 
     function openInfoModal(key) {
@@ -3178,6 +3415,9 @@
           document.getElementById('workoutArea').innerHTML = '';
           if (btn) btn.textContent = 'Тренировка сегодня';
           setStatus(data.message || 'Все тренировки выполнены', 'ok');
+          if (data.pendingIncompleteWorkout) {
+            openIncompleteWorkoutModal(data.pendingIncompleteWorkout);
+          }
           return;
         }
 
@@ -3187,6 +3427,9 @@
         if (btn) btn.textContent = 'Обновить тренировку';
         const formattedPlan = formatDateToDDMMYYYY(currentWorkout.planDate);
         setStatus(`Загружена: ${currentWorkout.split} (план: ${formattedPlan})`, 'ok');
+        if (data.pendingIncompleteWorkout) {
+          openIncompleteWorkoutModal(data.pendingIncompleteWorkout);
+        }
       } catch (err) {
         setStatus('Ошибка: ' + err.message, 'err');
       } finally {
