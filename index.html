@@ -56,10 +56,12 @@
     }
 
     .sticky-top-shell {
-      position: sticky;
+      position: fixed;
       top: 0;
+      left: 0;
+      right: 0;
       z-index: 400;
-      background: rgba(15, 23, 42, 0.94);
+      background: rgba(15, 23, 42, 0.96);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
@@ -849,56 +851,95 @@
       font-style: italic;
     }
 
-    @media (orientation: landscape) and (min-width: 560px) {
-      .sticky-top-inner {
+    body {
+      padding-top: var(--sticky-header-h, 64px);
+    }
+
+    @media (orientation: landscape) {
+      body.analytics-locked-scroll {
+        height: 100dvh;
+        max-height: 100dvh;
+        overflow: hidden;
+        padding-bottom: 0;
+      }
+
+      body.analytics-locked-scroll .sticky-top-inner {
         max-width: none;
       }
 
-      .container {
+      body.analytics-locked-scroll .container {
         max-width: none;
-        padding: 12px 14px 32px;
+        height: calc(100dvh - var(--sticky-header-h, 64px));
+        max-height: calc(100dvh - var(--sticky-header-h, 64px));
+        padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+        overflow: hidden;
       }
 
-      .analytics-layout {
+      body.analytics-locked-scroll .views-viewport,
+      body.analytics-locked-scroll .views-track,
+      body.analytics-locked-scroll #panelAnalytics {
+        height: 100%;
+        max-height: 100%;
+        overflow: hidden;
+      }
+
+      body.analytics-locked-scroll .analytics-layout {
         display: flex;
-        align-items: flex-start;
+        align-items: stretch;
         gap: 14px;
+        height: 100%;
+        max-height: 100%;
+        overflow: hidden;
       }
 
-      .analytics-sidebar {
-        position: sticky;
-        top: calc(var(--sticky-header-h, 64px) + 12px);
-        width: var(--sidebar-w, 248px);
-        flex: 0 0 var(--sidebar-w, 248px);
-        align-self: flex-start;
-        max-height: calc(100dvh - var(--sticky-header-h, 64px) - 24px);
-        overflow-y: auto;
+      body.analytics-locked-scroll .analytics-sidebar {
+        position: relative;
+        width: clamp(200px, 28vw, 270px);
+        flex: 0 0 clamp(200px, 28vw, 270px);
+        height: 100%;
+        overflow: hidden;
+        flex-shrink: 0;
         z-index: 200;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
       }
 
-      .analytics-sidebar .analytics-filter-card {
+      body.analytics-locked-scroll .analytics-sidebar .analytics-filter-card {
         margin-bottom: 0;
         padding: 12px;
       }
 
-      .analytics-sidebar .analytics-top-compact {
+      body.analytics-locked-scroll .analytics-sidebar .analytics-top-compact {
         flex-direction: column;
         align-items: stretch;
         gap: 10px;
       }
 
-      .analytics-sidebar .analytics-top-compact .mini-btn {
+      body.analytics-locked-scroll .analytics-sidebar .analytics-top-compact .mini-btn {
         width: 100%;
         text-align: center;
       }
 
-      .analytics-main {
+      body.analytics-locked-scroll .analytics-main {
         flex: 1 1 auto;
         min-width: 0;
+        height: 100%;
+        max-height: 100%;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+        padding-right: 4px;
+        padding-bottom: 16px;
       }
 
-      .analytics-main .chart-card:first-child {
+      body.analytics-locked-scroll .analytics-main .chart-card:first-child {
         margin-top: 0;
+      }
+
+      body.analytics-locked-scroll .analytics-main .chart-card:last-child {
+        margin-bottom: 0;
       }
     }
 
@@ -1607,6 +1648,11 @@
       return s;
     }
 
+    function syncLandscapeAnalyticsScrollLock() {
+      const isLandscape = window.matchMedia('(orientation: landscape)').matches;
+      document.body.classList.toggle('analytics-locked-scroll', activeTab === 'analytics' && isLandscape);
+    }
+
     function switchTab(tabName) {
       activeTab = tabName === 'analytics' ? 'analytics' : 'workout';
 
@@ -1627,8 +1673,12 @@
         tabAnalytics.setAttribute('aria-selected', String(isAnalytics));
       }
 
+      syncLandscapeAnalyticsScrollLock();
+
       if (isAnalytics) {
         if (calOpen) toggleCalendar(false);
+        const mainFeed = document.querySelector('.analytics-main');
+        if (mainFeed) mainFeed.scrollTop = 0;
         if (!analyticsData && !analyticsLoading) {
           loadAnalytics(false);
         } else {
@@ -1637,6 +1687,7 @@
       }
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      requestAnimationFrame(syncStickyHeaderHeight);
     }
 
     function initSwipeNavigation() {
@@ -2325,15 +2376,20 @@
 
     window.addEventListener('resize', () => {
       syncStickyHeaderHeight();
+      syncLandscapeAnalyticsScrollLock();
       redrawAllVisibleCharts();
     });
     window.addEventListener('orientationchange', () => {
       setTimeout(() => {
         syncStickyHeaderHeight();
+        syncLandscapeAnalyticsScrollLock();
         redrawAllVisibleCharts();
       }, 140);
     });
-    window.addEventListener('DOMContentLoaded', syncStickyHeaderHeight);
+    window.addEventListener('DOMContentLoaded', () => {
+      syncStickyHeaderHeight();
+      syncLandscapeAnalyticsScrollLock();
+    });
 
     function pad2(n) {
       return String(n).padStart(2, '0');
