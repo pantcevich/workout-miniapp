@@ -111,7 +111,7 @@
       display: none;
       align-items: center;
       gap: 8px;
-      margin-top: 8px;
+      margin-top: 0;
       padding: 8px 10px;
       background: var(--card);
       border: 1px solid var(--border);
@@ -193,17 +193,68 @@
 
     .status-box {
       margin-top: 8px;
-      padding: 8px 12px;
+      margin-bottom: 8px;
+      padding: 8px 10px 8px 12px;
       border-radius: 10px;
       font-size: 12.5px;
       background: var(--card);
       border: 1px solid var(--border);
       color: var(--muted);
       display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
 
     .status-box.show {
+      display: flex;
+    }
+
+    #statusText {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .status-refresh-btn {
+      flex: 0 0 auto;
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: currentColor;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      opacity: 0.85;
+      transition: background 0.15s ease, opacity 0.15s ease, transform 0.2s ease;
+    }
+
+    .status-refresh-btn:hover {
+      background: rgba(148, 163, 184, 0.16);
+      opacity: 1;
+    }
+
+    .status-refresh-btn:active {
+      transform: scale(0.92);
+    }
+
+    .status-refresh-btn svg {
+      width: 15px;
+      height: 15px;
+      fill: currentColor;
       display: block;
+    }
+
+    @keyframes chrome-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .status-refresh-btn.is-spinning svg {
+      animation: chrome-spin 0.8s linear infinite;
     }
 
     .status-box.ok {
@@ -1282,10 +1333,14 @@
       </div>
 
       <div id="headerControlsAnchor">
-        <div id="analyticsStickyBar" class="analytics-sticky-bar" aria-label="Панель управления аналитикой">
-          <button id="btnRefreshAnalytics" type="button" class="mini-btn" onclick="loadAnalytics(true)">
-            Обновить
+        <div id="statusBox" class="status-box">
+          <span id="statusText"></span>
+          <button id="statusRefreshBtn" type="button" class="status-refresh-btn" title="Обновить аналитику" aria-label="Обновить аналитику" onclick="loadAnalytics(true)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
           </button>
+        </div>
+
+        <div id="analyticsStickyBar" class="analytics-sticky-bar" aria-label="Панель управления аналитикой">
           <div class="select-field analytics-split-field">
             <select id="splitSelect" aria-label="Выбор тренировки" onchange="onSplitChange()">
               <option value="Тренировка А">Тренировка А</option>
@@ -1294,8 +1349,6 @@
             </select>
           </div>
         </div>
-
-        <div id="statusBox" class="status-box"></div>
       </div>
     </div>
   </header>
@@ -1695,7 +1748,25 @@
     function setStatus(text, type = '') {
       const box = document.getElementById('statusBox');
       if (!box) return;
-      box.textContent = text;
+      let textEl = document.getElementById('statusText');
+      let btnEl = document.getElementById('statusRefreshBtn');
+      if (!textEl) {
+        textEl = document.createElement('span');
+        textEl.id = 'statusText';
+        box.prepend(textEl);
+      }
+      textEl.textContent = text;
+      if (!btnEl) {
+        btnEl = document.createElement('button');
+        btnEl.id = 'statusRefreshBtn';
+        btnEl.type = 'button';
+        btnEl.className = 'status-refresh-btn';
+        btnEl.title = 'Обновить аналитику';
+        btnEl.setAttribute('aria-label', 'Обновить аналитику');
+        btnEl.onclick = () => loadAnalytics(true);
+        btnEl.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>`;
+        box.appendChild(btnEl);
+      }
       box.className = 'status-box show' + (type ? ' ' + type : '');
       syncStickyHeaderHeight();
       requestAnimationFrame(syncStickyHeaderHeight);
@@ -1728,36 +1799,29 @@
     }
 
     function syncControlsForOrientation() {
-      const btnRefresh = document.getElementById('btnRefreshAnalytics');
       const splitField = document.querySelector('.analytics-split-field');
       const statusBox = document.getElementById('statusBox');
       const stickyBar = document.getElementById('analyticsStickyBar');
       const headerAnchor = document.getElementById('headerControlsAnchor');
       const railControls = document.getElementById('sideRailControls');
 
-      if (!btnRefresh || !splitField || !statusBox || !stickyBar || !headerAnchor || !railControls) return;
+      if (!splitField || !statusBox || !stickyBar || !headerAnchor || !railControls) return;
 
       const shouldDockInRail = (activeTab === 'analytics') && isLandscapeViewport();
 
       if (shouldDockInRail) {
-        if (btnRefresh.parentElement !== railControls) {
-          railControls.appendChild(btnRefresh);
+        if (statusBox.parentElement !== railControls || railControls.firstElementChild !== statusBox) {
+          railControls.prepend(statusBox);
         }
         if (splitField.parentElement !== railControls) {
           railControls.appendChild(splitField);
         }
-        if (statusBox.parentElement !== railControls) {
-          railControls.appendChild(statusBox);
-        }
       } else {
-        if (btnRefresh.parentElement !== stickyBar) {
-          stickyBar.insertBefore(btnRefresh, splitField.parentElement === stickyBar ? splitField : null);
+        if (statusBox.parentElement !== headerAnchor || headerAnchor.firstElementChild !== statusBox) {
+          headerAnchor.prepend(statusBox);
         }
         if (splitField.parentElement !== stickyBar) {
           stickyBar.appendChild(splitField);
-        }
-        if (statusBox.parentElement !== headerAnchor) {
-          headerAnchor.appendChild(statusBox);
         }
       }
     }
@@ -1875,9 +1939,12 @@
         return;
       }
 
-      const btn = document.getElementById('btnRefreshAnalytics');
+      const refreshBtn = document.getElementById('statusRefreshBtn');
       analyticsLoading = true;
-      if (btn) btn.disabled = true;
+      if (refreshBtn) {
+        refreshBtn.disabled = true;
+        refreshBtn.classList.add('is-spinning');
+      }
       setStatus('Загружаю данные графиков прогрессии...');
 
       try {
@@ -1896,7 +1963,11 @@
         setStatus('Ошибка аналитики: ' + err.message, 'err');
       } finally {
         analyticsLoading = false;
-        if (btn) btn.disabled = false;
+        const refreshBtnEnd = document.getElementById('statusRefreshBtn');
+        if (refreshBtnEnd) {
+          refreshBtnEnd.disabled = false;
+          refreshBtnEnd.classList.remove('is-spinning');
+        }
       }
     }
 
