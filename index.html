@@ -891,61 +891,78 @@
     }
 
     :root {
-      --side-rail-w: 124px;
+      --side-rail-w: 152px;
     }
 
-    @media (min-width: 720px) {
+    @media (min-width: 900px) and (orientation: landscape) {
       :root {
-        --side-rail-w: 160px;
+        --side-rail-w: 176px;
       }
     }
 
+    /* В портретном режиме боковая панель не отображается вовсе */
     .analytics-side-rail {
       display: none;
-      position: fixed;
-      top: var(--sticky-header-h, 64px);
-      left: 0;
-      bottom: 0;
-      width: var(--side-rail-w, 124px);
-      padding: 10px 8px calc(12px + env(safe-area-inset-bottom));
-      background: rgba(15, 23, 42, 0.94);
-      border-right: 1px solid var(--border);
-      z-index: 300;
-      overflow-y: auto;
     }
 
-    body.analytics-wide-mode .analytics-side-rail {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    body.analytics-wide-mode .sticky-top-inner,
-    body.analytics-wide-mode .container {
-      max-width: none;
-    }
-
-    body.analytics-wide-mode .analytics-layout {
-      display: block;
-    }
-
-    body.analytics-wide-mode .analytics-main {
-      min-width: 0;
-      margin-left: var(--side-rail-w, 124px);
-      padding-left: 8px;
-    }
-
-    @media (orientation: landscape) {
-      body.analytics-wide-mode .sticky-top-inner {
-        max-width: none;
+    @media (orientation: portrait) {
+      body.analytics-wide-mode .analytics-side-rail {
+        display: none;
       }
 
+      body.analytics-wide-mode .analytics-main {
+        margin-left: 0;
+        padding-left: 0;
+      }
+    }
+
+    /* В ландшафтном режиме отображается зафиксированная боковая панель с заглушкой */
+    @media (orientation: landscape) {
+      body.analytics-wide-mode .sticky-top-inner,
       body.analytics-wide-mode .container {
         max-width: none;
       }
 
+      body.analytics-wide-mode .analytics-side-rail {
+        display: flex;
+        flex-direction: column;
+        position: fixed;
+        top: var(--sticky-header-h, 64px);
+        left: 0;
+        bottom: 0;
+        width: var(--side-rail-w, 152px);
+        padding: 12px 10px calc(12px + env(safe-area-inset-bottom));
+        background: rgba(15, 23, 42, 0.96);
+        border-right: 1px solid var(--border);
+        z-index: 300;
+        overflow-y: auto;
+      }
+
+      .analytics-side-rail-box {
+        flex: 1 1 auto;
+        width: 100%;
+        background: var(--card);
+        border: 1px dashed #475569;
+        border-radius: 12px;
+        padding: 12px 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        color: var(--muted);
+        font-size: 12.5px;
+        font-weight: 600;
+        line-height: 1.35;
+      }
+
       .analytics-layout {
         display: block;
+      }
+
+      body.analytics-wide-mode .analytics-main {
+        min-width: 0;
+        margin-left: var(--side-rail-w, 152px);
+        padding-left: 10px;
       }
 
       .analytics-main {
@@ -1253,7 +1270,9 @@
         </section>
 
         <section id="panelAnalytics" class="view-panel" role="tabpanel" aria-labelledby="tabAnalytics">
-          <aside id="analyticsSideRail" class="analytics-side-rail" aria-label="Боковая панель заглушка"></aside>
+          <aside id="analyticsSideRail" class="analytics-side-rail" aria-label="Боковая панель заглушка">
+            <div class="analytics-side-rail-box">скоро здесь будут кнопки!</div>
+          </aside>
           <div class="analytics-layout">
             <div class="analytics-main">
               <div id="analyticsChartsArea"></div>
