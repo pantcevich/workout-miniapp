@@ -562,7 +562,7 @@
     }
 
     .analytics-filter-card {
-      padding: 14px;
+      padding: 12px 14px;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
@@ -573,14 +573,25 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      margin-bottom: 10px;
+      gap: 10px;
     }
 
-    .analytics-title {
-      font-size: 17px;
-      font-weight: 700;
-      margin: 0;
+    .analytics-top-compact {
+      flex-wrap: nowrap;
+    }
+
+    .analytics-top-compact .mini-btn {
+      flex: 0 0 auto;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+
+    .analytics-split-field {
+      flex: 1 1 auto;
+      min-width: 0;
     }
 
     .select-field label {
@@ -604,21 +615,6 @@
     .select-field select:focus {
       outline: none;
       border-color: var(--accent);
-    }
-
-    .chart-legend-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 8px;
-      font-size: 11px;
-      color: var(--muted);
-    }
-
-    .chart-legend-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
     }
 
     .chart-card {
@@ -1115,26 +1111,17 @@
 
         <section id="panelAnalytics" class="view-panel" role="tabpanel" aria-labelledby="tabAnalytics">
           <div class="analytics-filter-card">
-            <div class="analytics-top">
-              <h2 class="analytics-title">Графики прогрессии</h2>
+            <div class="analytics-top analytics-top-compact">
               <button id="btnRefreshAnalytics" type="button" class="mini-btn" onclick="loadAnalytics(true)">
                 Обновить
               </button>
-            </div>
-
-            <div class="chart-legend-bar" aria-label="Легенда графиков">
-              <span class="chart-legend-item"><span class="series-dot series-dot-plan"></span>Жёсткий план</span>
-              <span class="chart-legend-item"><span class="series-dot series-dot-corr"></span>Корр. план экв.</span>
-              <span class="chart-legend-item"><span class="series-dot series-dot-fact"></span>Факт экв. вес</span>
-            </div>
-
-            <div class="select-field">
-              <label for="splitSelect">Тренировка</label>
-              <select id="splitSelect" onchange="onSplitChange()">
-                <option value="Тренировка А">Тренировка А</option>
-                <option value="Тренировка Б">Тренировка Б</option>
-                <option value="Тренировка В">Тренировка В</option>
-              </select>
+              <div class="select-field analytics-split-field">
+                <select id="splitSelect" aria-label="Выбор тренировки" onchange="onSplitChange()">
+                  <option value="Тренировка А">Тренировка А</option>
+                  <option value="Тренировка Б">Тренировка Б</option>
+                  <option value="Тренировка В">Тренировка В</option>
+                </select>
+              </div>
             </div>
           </div>
 
