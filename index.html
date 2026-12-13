@@ -156,7 +156,7 @@
       touch-action: pan-y;
     }
 
-    .views-track.show-analytics {
+    .views-track.show-workout {
       transform: translateX(-50%);
     }
 
@@ -1374,21 +1374,21 @@
     <div class="sticky-top-inner">
       <div class="top-tabs" role="tablist" aria-label="Разделы приложения">
         <button
-          id="tabWorkout"
+          id="tabAnalytics"
           type="button"
           class="tab-btn active"
           role="tab"
           aria-selected="true"
-          onclick="switchTab('workout')"
-        >Тренировка</button>
+          onclick="switchTab('analytics')"
+        >Аналитика</button>
         <button
-          id="tabAnalytics"
+          id="tabWorkout"
           type="button"
           class="tab-btn"
           role="tab"
           aria-selected="false"
-          onclick="switchTab('analytics')"
-        >Аналитика</button>
+          onclick="switchTab('workout')"
+        >Тренировка</button>
       </div>
 
       <div id="headerControlsAnchor">
@@ -1415,20 +1415,20 @@
   <div class="container">
     <div id="viewsViewport" class="views-viewport">
       <div id="viewsTrack" class="views-track">
-        <section id="panelWorkout" class="view-panel" role="tabpanel" aria-labelledby="tabWorkout">
-          <button id="btnToday" class="hero-btn" onclick="loadTodayWorkout()">
-            Тренировка сегодня
-          </button>
-
-          <div id="workoutArea"></div>
-        </section>
-
         <section id="panelAnalytics" class="view-panel" role="tabpanel" aria-labelledby="tabAnalytics">
           <div class="analytics-layout">
             <div class="analytics-main">
               <div id="analyticsChartsArea"></div>
             </div>
           </div>
+        </section>
+
+        <section id="panelWorkout" class="view-panel" role="tabpanel" aria-labelledby="tabWorkout">
+          <button id="btnToday" class="hero-btn" onclick="loadTodayWorkout()">
+            Тренировка сегодня
+          </button>
+
+          <div id="workoutArea"></div>
         </section>
       </div>
     </div>
@@ -1512,7 +1512,7 @@
       }
     };
 
-    let activeTab = 'workout';
+    let activeTab = 'analytics';
     let currentWorkout = null;
     let calViewYear = new Date().getFullYear();
     let calViewMonth = new Date().getMonth();
@@ -1908,7 +1908,7 @@
 
       const isAnalytics = activeTab === 'analytics';
       if (track) {
-        track.classList.toggle('show-analytics', isAnalytics);
+        track.classList.toggle('show-workout', !isAnalytics);
       }
       if (tabWorkout) {
         tabWorkout.classList.toggle('active', !isAnalytics);
@@ -1982,10 +1982,10 @@
           return;
         }
 
-        if (dx < 0 && activeTab === 'workout') {
-          switchTab('analytics');
-        } else if (dx > 0 && activeTab === 'analytics') {
+        if (dx < 0 && activeTab === 'analytics') {
           switchTab('workout');
+        } else if (dx > 0 && activeTab === 'workout') {
+          switchTab('analytics');
         }
       }, { passive: true });
     }
@@ -2648,6 +2648,9 @@
     window.addEventListener('DOMContentLoaded', () => {
       syncStickyHeaderHeight();
       syncAnalyticsTopBar();
+      if (activeTab === 'analytics' && !analyticsData && !analyticsLoading) {
+        loadAnalytics(false);
+      }
     });
 
     function pad2(n) {
